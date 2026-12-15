@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://phishguard.local/schemas/rules_package.schema.json",
+  "title": "RulesPackageV1",
+  "description": "规则包（GET/PUT /api/v1/rules 与 GET /api/v1/rules/latest 的响应体）。sha256 在响应中必填，在 PUT 请求与静态规则源文件中可省略。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "rules",
+    "blacklists",
+    "updated_at"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "dimension",
+          "weight",
+          "floor",
+          "condition",
+          "evidence_template",
+          "enabled"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^R-[A-Z]+-[0-9]{3}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "dimension": {
+            "type": "string",
+            "enum": [
+              "identity_auth",
+              "lookalike_domain",
+              "phishing_url",
+              "attachment_magic",
+              "blacklist_bait"
+            ]
+          },
+          "weight": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "condition": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "exceptions": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "evidence_template": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "params": {
+            "type": "object"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      }
+    },
+    "blacklists": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protected_domains",
+        "sender_domains",
+        "attachment_sha256"
+      ],
+      "properties": {
+        "protected_domains": {
+          "type": "array",
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 253
+          }
+        },
+        "sender_domains": {
+          "type": "array",
+          "maxItems": 5000,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 253
+          }
+        },
+        "attachment_sha256": {
+          "type": "array",
+          "maxItems": 5000,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 32
+    },
+    "change_note": {
+      "type": "string",
+      "maxLength": 300
+    }
+  }
+}

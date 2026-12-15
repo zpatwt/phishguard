@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://phishguard.local/schemas/stats_daily.schema.json",
+  "title": "DailyScanStatsV1",
+  "description": "LOW 每日扫描计数上报体。严格禁止域名、主题、附件或任何邮件内容字段；应用层需额外校验 scanned_total == low + medium + high。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "client_id",
+    "date",
+    "scanned_total",
+    "low",
+    "medium",
+    "high"
+  ],
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{3,64}$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "scanned_total": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000000
+    },
+    "low": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000000
+    },
+    "medium": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000000
+    },
+    "high": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000000
+    }
+  }
+}

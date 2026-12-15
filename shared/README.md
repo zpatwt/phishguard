@@ -1,0 +1,53 @@
+# shared/ — 冻结契约区
+
+> 冻结契约：本目录是客户端、服务端、Web 前端和评测脚本的唯一对接基准，任何一方不得私自在本地复制一份“自己的版本”。修改需全组同意，并在提交信息中注明「契约变更 + 影响范围」。来源：D2 需求规格说明书 v2.4（2026-12-15）。
+
+## 文件索引
+
+| 文件 | 内容 |
+| --- | --- |
+| `schemas/alert.schema.json` | `MEDIUM / HIGH` 脱敏告警上报体 `DesensitizedMailAlertV1`，严格禁止多余字段 |
+| `schemas/stats_daily.schema.json` | `LOW` 每日扫描计数 `DailyScanStatsV1`，只含计数，不含任何域名 |
+| `schemas/rules_package.schema.json` | 规则包结构（`GET/PUT /api/v1/rules` 与 `GET /api/v1/rules/latest`） |
+| `rules.json` | 5 维 21 条 P0 白盒规则（权重、底线、判定条件、例外、证据模板、参数表、默认黑白名单），版本 `v1.0.0` |
+| `api-contract.md` | 9 组接口（共 13 个路径）的方法、鉴权、角色、请求/响应字段、幂等、ETag/304、分页、审计哈希链 |
+| `state-machine.md` | 客户端本地 SQLite 4+2 状态机、去重/幂等键、优先级、在线/离线差异与崩溃恢复 |
+| `rbac.md` | 三角色权限矩阵与三权分立硬约束 |
+| `dirty-data.md` | `Egress Guard` 三层校验与 `DG-01~06` 脏数据单测门禁 |
+| `examples/alert.example.json` | 通过 Schema 的高危告警示例（含 6 条证据，风险分 100） |
+| `examples/stats_daily.example.json` | 每日计数示例 |
+| `tests/test_contracts.py` | 契约自动校验：Schema、规则数量/唯一性、评分一致性、脏数据负例 |
+
+## 关键编码口径
+
+1. **幂等键**：`idempotency_key = "sha256:" + sha256(client_id + "|" + local_mail_hash)`，其中 `local_mail_hash = sha256(raw_bytes)` 取 64 位小写十六进制。
+2. **时间**：统一 ISO-8601 字符串，带时区偏移；`received_hour` 允许完整时间戳（`maxLength: 32`）。
+3. **规则摘要 `sha256`**：对 `{"rules": rules, "blacklists": blacklists}` 做规范化 JSON（UTF-8、`sort_keys=True`、`separators=(",", ":")`、`ensure_ascii=False`）后计算小写 SHA256。
+4. **floor-only 规则**：`R-BL-001`、`R-BL-002` 的 `weight=0`、`floor=85`，证据里 `weight=0`，风险由 `override_floor` 体现。
+5. **规则维度键与中文名**：
+   - `identity_auth` = 身份与认证对齐
+   - `lookalike_domain` = 形近仿冒域名
+   - `phishing_url` = 链接与 HTML 欺骗
+   - `attachment_magic` = 附件魔数家族
+   - `blacklist_bait` = 黑名单与诱饵内容
+6. **风险分**：`risk_score = min(100, max(sum_weights, override_floor))`；`0–29 → LOW`，`30–64 → MEDIUM`，`65–100 → HIGH`。
+7. **严格 Schema**：所有上报体 `additionalProperties: false`，出现未声明字段直接 `422` / 客户端 `BLOCKED`。
+8. **原文零出站**：任何协议字段都不得携带邮件正文、真实明文邮箱、原始附件内容、附件文件名原文、URL 路径与查询参数、授权码、密码或 Token 明文。
+
+## 使用约定
+
+- **服务端**：用 `schemas/*.schema.json` 做严格校验，拒收未声明字段或疑似原文载荷；`POST /alerts` 按 `(client_id, idempotency_key)` 唯一，`POST /stats/daily` 按 `(client_id, date)` 覆盖更新；告警归属按 Agent Token 绑定的 `user_id` 解析。
+- **客户端**：`Egress Guard` 先用同一份 `alert.schema.json` 校验，再检查模板化 summary 和黑名单兜底；规则同步后用 `rules_package.schema.json` 校验并核对 `version + sha256` 后再原子切换。
+- **Web 前端**：按 `rbac.md` 显示菜单和按钮；员工只看到本人数据，审计员只看到只读页面和审计页。
+- **评测脚本**：按 `rules.json` 的 id/权重/floor 校验命中规则与评分，按告警 Schema 校验上报载荷。
+
+## 校验方式
+
+```bash
+# 仅校验 shared 契约（需要 jsonschema）
+python3 shared/tests/validate.py
+# 或使用 pytest
+pytest shared/tests
+```
+
+`shared/` 本身不是 Python 包（无 `__init__.py`），测试使用 `pythonpath = ["."]` 直接以文件路径加载契约。

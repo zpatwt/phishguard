@@ -1,0 +1,10 @@
+services:
+  dovecot:
+    image: dovecot/dovecot:latest
+    container_name: phishguard-dovecot
+    environment:
+      USER_PASSWORD: testpass
+    ports:
+      - "127.0.0.1:31143:31143"   # IMAP + STARTTLS（Dovecot 官方镜像默认非特权端口）
+      - "127.0.0.1:31993:31993"   # IMAPS（自签证书，本地测试用）
+    restart: unless-stopped

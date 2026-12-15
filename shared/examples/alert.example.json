@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0",
+  "idempotency_key": "sha256:982c6927e7eb0dad7f85285aa263e86d3aeacd5bbd208ae031caad486ec3e98e",
+  "client_id": "agent-anon-7a3b9c",
+  "local_case_id": "PG-7A3B-20261214-0042",
+  "rule_bundle_version": "v1.0.0",
+  "ingest_source": "imap_idle",
+  "received_hour": "2026-12-14T10:00:00+08:00",
+  "scanned_at": "2026-12-14T10:02:18+08:00",
+  "mail_meta": {
+    "sender_domain": "c0rp-finance.xyz",
+    "reply_to_domain": "external-collect.top",
+    "subject_length": 22,
+    "subject_bait_tags": [
+      "urgent_payment",
+      "invoice_verify"
+    ],
+    "auth_header_status": {
+      "spf": "fail",
+      "dkim": "none",
+      "dmarc": "none",
+      "header_conflict": false
+    },
+    "received_hop_count": 4
+  },
+  "indicators": {
+    "link_count": 2,
+    "suspicious_url_domains": [
+      "verify-pay-portal.top"
+    ],
+    "attachments": [
+      {
+        "ext_declared": ".pdf",
+        "magic_family": "PE_EXECUTABLE(MZ)",
+        "double_ext": false,
+        "zip_suspicious_entry": false,
+        "size_bytes": 184320,
+        "sha256": "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3"
+      }
+    ]
+  },
+  "verdict": {
+    "sum_weights": 145,
+    "override_floor": 80,
+    "risk_score": 100,
+    "risk_level": "HIGH",
+    "evidences": [
+      {
+        "rule_id": "R-AUTH-001",
+        "dimension": "identity_auth",
+        "weight": 20,
+        "summary": "回复域 external-collect.top 与发件域 c0rp-finance.xyz 不一致"
+      },
+      {
+        "rule_id": "R-AUTH-002",
+        "dimension": "identity_auth",
+        "weight": 15,
+        "summary": "可信认证头检测到 spf 失败"
+      },
+      {
+        "rule_id": "R-DOM-001",
+        "dimension": "lookalike_domain",
+        "weight": 40,
+        "summary": "发件域 c0rp-finance.xyz 主体与保护域 corp-finance.com 一致但后缀不同"
+      },
+      {
+        "rule_id": "R-URL-001",
+        "dimension": "phishing_url",
+        "weight": 15,
+        "summary": "锚文本域名 corp-finance.com 与真实跳转域 verify-pay-portal.top 不一致"
+      },
+      {
+        "rule_id": "R-ATT-002",
+        "dimension": "attachment_magic",
+        "weight": 45,
+        "override_floor": 80,
+        "summary": "附件声明为 .pdf，实际文件头魔数为 PE_EXECUTABLE(MZ)（触发底线 80）"
+      },
+      {
+        "rule_id": "R-BAIT-001",
+        "dimension": "blacklist_bait",
+        "weight": 10,
+        "summary": "命中诱饵类别 urgent_payment、invoice_verify（共 2 类）"
+      }
+    ]
+  }
+}

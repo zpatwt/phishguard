@@ -1,0 +1,38 @@
+# 本地沙箱与 IMAP 连通性实测报告
+
+- 测试日期：2026-12-15
+- 测试环境：macOS，Python 3.13.5，Docker 28.3.3
+- 沙箱镜像：`dovecot/dovecot:latest`（运行版本 Dovecot 2.4.5）
+- 测试脚本：`sandbox-eval/imap_smoke_test.py`（仅使用 Python 标准库）
+
+## 1. 本地 Dovecot 沙箱结果
+
+启动方式：`docker compose -f sandbox-eval/docker-compose.yml up -d`
+监听端口：`127.0.0.1:31143`（IMAP + STARTTLS）、`127.0.0.1:31993`（IMAPS，自签证书）
+
+| # | 测试项 | 结果 | 说明 |
+| --- | --- | --- | --- |
+| 1 | IMAP 连接 + STARTTLS + LOGIN | 通过 | 服务端能力包含 `IMAP4rev1 IMAP4rev2 ID ENABLE IDLE SORT MOVE UIDPLUS` 等 |
+| 2 | IMAPS 直连 LOGIN | 通过 | 本地自签证书校验关闭，仅用于冒烟测试 |
+| 3 | `ID` 命令（RFC 2971） | 通过 | `ID completed`，满足 163 邮箱登录后发送 ID 的兼容要求 |
+| 4 | `CREATE PhishGuard-Quarantine` | 通过 | 隔离文件夹创建成功 |
+| 5 | `APPEND` 投递测试邮件 | 通过 | 写入 INBOX，获得 UID |
+| 6 | `EXAMINE` 只读 + `UID FETCH BODY.PEEK[]` | 通过 | 读取正文后 FLAGS 中无 `\Seen`，不改变已读状态 |
+| 7 | `IDLE` 长连接推送 | 通过 | 挂起 IDLE 后用第二个连接 APPEND，新连接收到 `EXISTS` 推送 |
+| 8 | `UID MOVE` 移入隔离夹 | 通过 | 原 INBOX 中该 UID 消失，隔离夹可查到邮件 |
+| 9 | `UID STORE \Deleted` + `UID EXPUNGE` | 通过 | UIDPLUS 降级路径成功且只清理指定 UID |
+
+**合计：9/9 项通过。**
+
+结论：D2 要求的在线模式关键协议路径（ID 命令、只读 EXAMINE+BODY.PEEK[]、IDLE 推送、隔离文件夹 MOVE/UID EXPUNGE）本地 Dovecot 沙箱均可用；离线模式不依赖这些协议，继续用于单元测试和断网兜底。
+
+## 2. 真实邮箱服务器 993/TLS 拨测
+
+未持有用户 QQ/163 授权码，因此只做 DNS/TCP/TLS 握手与服务器 Banner 检查，不做登录、IDLE 与 MOVE：
+
+| 服务器 | 端口 | 结果 |
+| --- | --- | --- |
+| `imap.qq.com` | 993 | TLS 握手成功；Banner 能力含 `IMAP4 IMAP4rev1 ID AUTH=PLAIN AUTH=LOGIN AUTH=XOAUTH2 NAMESPACE` |
+| `imap.163.com` | 993 | TLS 握手成功；返回 Coremail IMAP Banner |
+
+待补测项（需要用户提供授权码在系统钥匙串中配置后执行）：QQ/163 登录、登录后 `CAPABILITY` 是否含 `IDLE`/`MOVE`/`UIDPLUS`、授权码登录实际拉取与隔离表现。按 D2 约定，不支持 `IDLE` 时自动降级为 15~30 秒增量 UID 轮询。

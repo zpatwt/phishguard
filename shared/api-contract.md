@@ -1,0 +1,184 @@
+# 核心 API 契约（v1.0 冻结）
+
+> 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v2.4 §6，与 `schemas/*.schema.json`、`rules.json` 配套使用。
+> 本文件定义 9 组接口（共 13 个路径），客户端、服务端、Web 前端一律以此为准。
+
+## 0. 通用约定
+
+| 项 | 约定 |
+| --- | --- |
+| Web 鉴权 | `Authorization: Bearer <JWT>`（HS256，`exp - iat = 7200s`；claims：`sub` / `uid` / `role` / `iat` / `exp`） |
+| Agent 鉴权 | `X-Agent-Token: <明文>`（兼容 `Authorization: Bearer <明文>`）；服务端仅存 `sha256(明文)`；`client_id` 必须与 Token 绑定一致 |
+| 传输 | 生产环境强制 HTTPS；本地演示允许 `http://127.0.0.1` |
+| 角色枚举 | `employee`（员工）/ `admin`（安全管理员）/ `auditor`（审计员） |
+| 密码存储 | `bcrypt` 加盐哈希 |
+| Agent Token 绑定 | 每个 Token 绑定 `(user_id, client_id)`，服务端记录标签、创建时间、吊销状态；员工只能为本人签发，管理员可指定任意 `user_id`；账号停用时吊销名下全部 Token |
+| 分页 | 查询参数 `limit`（默认 100，范围 1~500）、`offset`（默认 0，>= 0）；响应包裹 `{items, total, limit, offset}` |
+| 时间 | 统一 ISO-8601 字符串（带时区偏移） |
+| 告警幂等 | `(client_id, idempotency_key)` 唯一；重复或并发补报返回已有记录，不重复入库 |
+| 每日计数幂等 | 按 `(client_id, date)` 唯一，重复上报覆盖更新 |
+| 规则条件请求 | `ETag: "<version>"`；`If-None-Match` 支持带/不带引号及 `W/` 前缀；命中返回 `304` 且 body 为空 |
+| 错误响应 | `{"detail": "..."}`；参数校验失败 `422`，未认证 `401`，越权 `403`，不存在或无权查看 `404`，冲突 `409` |
+| 规则包摘要 `sha256` | 对 `{"rules": rules, "blacklists": blacklists}` 做规范化 JSON（UTF-8、`sort_keys=True`、`separators=(",", ":")`、`ensure_ascii=False`）后计算 SHA256 小写十六进制 |
+
+## 1. 接口总览（9 组）
+
+| # | 接口组 | 方法 | 路径 | 鉴权 / 角色 |
+| --- | --- | --- | --- | --- |
+| 1 | 登录 | POST | `/api/v1/auth/login` | 公开 |
+| 2 | Agent Token 管理 | POST / DELETE | `/api/v1/tokens`、`/api/v1/tokens/{id}` | Web JWT：员工（仅本人）/ 管理员（任意用户） |
+| 3 | 告警上报 | POST | `/api/v1/alerts` | Agent Token |
+| 4 | 每日计数上报 | POST | `/api/v1/stats/daily` | Agent Token |
+| 5 | 规则热同步 | GET | `/api/v1/rules/latest` | Agent Token |
+| 6 | 告警检索与处置 | GET / PATCH | `/api/v1/alerts`、`/api/v1/alerts/{id}`、`/api/v1/alerts/{id}/verdict` | Web JWT：员工（仅本人）/ 管理员（全组织）/ 审计员（只读） |
+| 7 | 规则与黑白名单管理 | GET / PUT | `/api/v1/rules` | Web JWT：管理员读写 / 审计员只读 / 员工 403 |
+| 8 | 风险态势看板 | GET | `/api/v1/stats/overview` | Web JWT：全角色（按数据范围） |
+| 9 | 审计 | GET / POST | `/api/v1/audit/logs`、`/api/v1/audit/anchor`、`/api/v1/audit/verify` | Web JWT：仅审计员（管理员/员工 403） |
+
+> 账号创建、停用和角色分配由初始化或运维脚本完成，**不提供在线用户/角色管理接口**；审计员账号仅能在系统初始化（seed）阶段生成。任何在线接口都不能创建、授予或撤销审计员角色。
+
+## 2. 分接口说明
+
+### 2.1 `POST /api/v1/auth/login`
+
+- 鉴权：公开。
+- 请求：`{"username": string, "password": string}`
+- 响应 `200`：
+```json
+{
+  "access_token": "<jwt>",
+  "token_type": "bearer",
+  "expires_in": 7200,
+  "user": {"id": 1, "username": "alice", "display_name": "Alice", "role": "employee"}
+}
+```
+- 失败：凭据错误 `401`；账号停用 `403`。
+
+### 2.2 `POST /api/v1/tokens` / `DELETE /api/v1/tokens/{id}`
+
+- 鉴权：Web JWT；`employee` 只能操作本人（`user_id` 省略或等于本人），`admin` 可指定任意 `user_id`；`auditor` `403`。
+- 创建请求：
+```json
+{"client_id": "agent-7a3b9c", "label": "工位电脑", "user_id": 1}
+```
+`label` 可为 `null`；`client_id` 必须全局唯一，重复返回 `409`。
+- 创建响应 `201`（明文 Token 仅返回一次）：
+```json
+{"id": 3, "client_id": "agent-7a3b9c", "label": "工位电脑", "user_id": 1, "token": "<明文，仅此一次>", "created_at": "2026-12-15T10:00:00+08:00"}
+```
+- 吊销响应 `200`：`{"id": 3, "revoked": true}`；吊销后该 Token 调用任何 Agent 接口均返回 `401`。
+
+### 2.3 `POST /api/v1/alerts`
+
+- 鉴权：Agent Token。
+- 请求体：严格符合 `schemas/alert.schema.json`（`additionalProperties: false`）。任何未声明字段、明文邮箱或超长字段 → `422`。
+- 幂等：按 `(client_id, idempotency_key)` 唯一；首次 `201`，重复/并发 `200`；响应：
+```json
+{
+  "status": "REPORTED",
+  "deduplicated": false,
+  "id": 1,
+  "client_id": "agent-anon-7a3b9c",
+  "idempotency_key": "sha256:982c6927e7eb0dad7f85285aa263e86d3aeacd5bbd208ae031caad486ec3e98e"
+}
+```
+- 告警归属员工由 Token 绑定的 `user_id` 决定，客户端不能自报 `user_id`。
+
+### 2.4 `POST /api/v1/stats/daily`
+
+- 鉴权：Agent Token。
+- 请求体：严格符合 `schemas/stats_daily.schema.json`，应用层额外校验 `scanned_total == low + medium + high`，否则 `422`。
+- 幂等：按 `(client_id, date)` 幂等覆盖更新；响应 `200`：
+```json
+{"status": "ok", "upserted": true, "client_id": "agent-anon-7a3b9c", "date": "2026-12-14"}
+```
+- 严禁包含任何域名、主题或附件字段。
+
+### 2.5 `GET /api/v1/rules/latest`
+
+- 鉴权：Agent Token。
+- 请求头：`If-None-Match: "<version>"`（可选）。
+- 响应 `200`：规则包 `schemas/rules_package.schema.json` 结构（含 `sha256`）：
+```json
+{
+  "version": "v1.0.0",
+  "sha256": "<规范化 JSON 摘要>",
+  "rules": [{"id": "R-AUTH-001", "name": "...", "dimension": "identity_auth", "weight": 20, "floor": null, "condition": "...", "evidence_template": "...", "enabled": true, "params": {}}],
+  "blacklists": {"protected_domains": ["corp-finance.com"], "sender_domains": [], "attachment_sha256": []},
+  "updated_at": "2026-12-15T12:00:00+08:00",
+  "change_note": "D3 初始规则包：5 维 21 条 P0 白盒规则"
+}
+```
+- 响应头：`ETag: "<version>"`。
+- 条件请求命中返回 `304 Not Modified`，body 为空。
+
+### 2.6 `GET /api/v1/alerts`、`GET /api/v1/alerts/{id}`、`PATCH /api/v1/alerts/{id}/verdict`
+
+- 鉴权：Web JWT。
+- 数据范围：`employee` 仅本人（按 Token 绑定的 `user_id`）；`admin`、`auditor` 全组织。`employee` 访问非本人告警返回 `404`。
+- `GET /alerts` 查询参数：`risk_level`（`MEDIUM|HIGH`）、`status`（`pending|appealed|confirmed_malicious|false_positive`）、`sender_domain`、`start`、`end`、`limit`、`offset`。
+- `GET /alerts` 响应：`{"items": [<Alert>], "total": int, "limit": int, "offset": int}`。
+- `<Alert>` = `alert.schema.json` 全部字段 + 服务端补充：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | int | 告警 ID |
+| `user_id` | int | 归属员工（由 Agent Token 解析） |
+| `verdict_status` | string | `pending｜appealed｜confirmed_malicious｜false_positive` |
+| `verdict_reason` | string/null | 申诉或处置原因 |
+| `verdict_at` | string/null | 最近处置时间 |
+| `created_at` | string | 入库时间 |
+
+- `PATCH /alerts/{id}/verdict` 请求：
+```json
+{"action": "appeal|confirm_malicious|false_positive|blocklist", "reason": null, "blacklist_type": "sender_domain|attachment_sha256|null", "blacklist_value": null}
+```
+  - `employee`：仅可对本人告警执行 `appeal`，状态变为 `appealed`；
+  - `admin`：可执行 `confirm_malicious`、`false_positive`、`blocklist`，审计员 `403`；
+  - `blocklist` 省略 `blacklist_type/value` 时，默认取该告警的 `sender_domain` 与全部附件 `sha256` 写入黑名单，并自动发布新的规则版本（版本号补丁位自增）；
+  - 响应：`{"id": 1, "verdict_status": "confirmed_malicious", "action": "confirm_malicious", "published_rule_version": null}`；执行 `blocklist` 时 `published_rule_version` 为新版本号。
+
+### 2.7 `GET /api/v1/rules` / `PUT /api/v1/rules`
+
+- 鉴权：Web JWT；`admin` 读写，`auditor` 只读，`employee` `403`。
+- `GET`：返回规则包（含 `sha256`）。
+- `PUT` 请求（仅 `admin`）：
+```json
+{"rules": [<规则项>], "blacklists": {"protected_domains": [], "sender_domains": [], "attachment_sha256": []}, "change_note": "str|null"}
+```
+  - 每条规则必须含 `id`；`rules` 与 `blacklists` 必须通过 `schemas/rules_package.schema.json` 校验；
+  - 版本号补丁位自增（`vX.Y.Z` → `vX.Y.(Z+1)`），重新计算 `sha256`，返回更新后的规则包；
+  - 规则发布必须与审计日志写入处于同一事务。
+
+### 2.8 `GET /api/v1/stats/overview`
+
+- 鉴权：Web JWT，全角色可访问；`employee` 返回 `scope="self"`，`admin`/`auditor` 返回 `scope="org"`。
+- 响应：
+```json
+{
+  "scope": "self|org",
+  "scanned_total": 120,
+  "alerts_total": 8,
+  "high_risk_ratio": 0.5,
+  "confirmed_malicious_rate": 0.75,
+  "false_positive_rate": 0.125,
+  "trend_7d": [{"date": "2026-12-14", "scanned": 42, "alerts": 3}],
+  "attack_dimension_distribution": [{"dimension": "身份与认证", "count": 5}],
+  "generated_at": "2026-12-15T10:00:00+08:00"
+}
+```
+- 口径：`high_risk_ratio` 为 `HIGH` 告警占全部告警比例；`confirmed_malicious_rate`、`false_positive_rate` 按管理员处置标记计算；趋势取最近 7 天；员工范围只聚合本人数据。
+
+### 2.9 审计（仅审计员）
+
+- 鉴权：Web JWT，仅 `auditor`；`admin`、`employee` 一律 `403`。
+- `GET /api/v1/audit/logs`：查询 `limit`/`offset`；响应：
+```json
+{"items": [{"seq_id": 1, "ts": "...", "actor": "alice", "actor_role": "admin", "action": "rule.publish", "target": "v1.0.1", "detail": "变更说明", "prev_hash": "000...000", "entry_hash": "..."}], "total": 1, "limit": 100, "offset": 0}
+```
+- `GET /api/v1/audit/anchor` → `{"seq_id": 10, "entry_hash": "...", "exported_at": "2026-12-15T10:00:00+08:00"}`。
+- `POST /api/v1/audit/verify` 请求可选：`{"seq_id": 10, "entry_hash": "..."}`；响应：
+```json
+{"valid": true, "checked_entries": 10, "first_invalid_seq": null, "reason": null, "anchor_match": true}
+```
+- 哈希链：`entry_hash = sha256(canonical(seq_id, ts, operator, action, target, detail, prev_hash))`，首条 `prev_hash` 为 64 个 `"0"`；可检出内容篡改、中间删行、锚点失配、整链重算或尾截断。

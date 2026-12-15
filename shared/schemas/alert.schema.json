@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://phishguard.local/schemas/alert.schema.json",
+  "title": "DesensitizedMailAlertV1",
+  "description": "MEDIUM / HIGH 脱敏邮件告警上报体。严格禁止未声明字段，禁止任何邮件正文、真实邮箱、原始附件或凭证信息。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "idempotency_key",
+    "client_id",
+    "local_case_id",
+    "rule_bundle_version",
+    "ingest_source",
+    "received_hour",
+    "scanned_at",
+    "mail_meta",
+    "indicators",
+    "verdict"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "sha256:<64位小写十六进制>；由 sha256(client_id + '|' + local_mail_hash) 生成"
+    },
+    "client_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{3,64}$"
+    },
+    "local_case_id": {
+      "type": "string",
+      "pattern": "^PG-[A-Z0-9]{4}-[0-9]{8}-[0-9]{4}$"
+    },
+    "rule_bundle_version": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "ingest_source": {
+      "type": "string",
+      "enum": [
+        "imap_idle",
+        "imap_poll",
+        "eml_import"
+      ]
+    },
+    "received_hour": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 32
+    },
+    "scanned_at": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 32
+    },
+    "mail_meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sender_domain",
+        "reply_to_domain",
+        "subject_length",
+        "subject_bait_tags",
+        "auth_header_status",
+        "received_hop_count"
+      ],
+      "properties": {
+        "sender_domain": {
+          "$ref": "#/$defs/domain"
+        },
+        "reply_to_domain": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/domain"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subject_length": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "subject_bait_tags": {
+          "type": "array",
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "urgent_payment",
+              "invoice_verify",
+              "payroll",
+              "account_security"
+            ]
+          }
+        },
+        "auth_header_status": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "spf",
+            "dkim",
+            "dmarc",
+            "header_conflict"
+          ],
+          "properties": {
+            "spf": {
+              "$ref": "#/$defs/auth_result"
+            },
+            "dkim": {
+              "$ref": "#/$defs/auth_result"
+            },
+            "dmarc": {
+              "$ref": "#/$defs/auth_result"
+            },
+            "header_conflict": {
+              "type": "boolean"
+            }
+          }
+        },
+        "received_hop_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        }
+      }
+    },
+    "indicators": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "link_count",
+        "suspicious_url_domains",
+        "attachments"
+      ],
+      "properties": {
+        "link_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "suspicious_url_domains": {
+          "type": "array",
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/domain"
+          }
+        },
+        "attachments": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ext_declared",
+              "magic_family",
+              "double_ext",
+              "zip_suspicious_entry",
+              "size_bytes",
+              "sha256"
+            ],
+            "properties": {
+              "ext_declared": {
+                "type": "string",
+                "maxLength": 20
+              },
+              "magic_family": {
+                "type": "string",
+                "enum": [
+                  "PE_EXECUTABLE(MZ)",
+                  "ELF",
+                  "MACHO",
+                  "SCRIPT_SHEBANG",
+                  "PDF",
+                  "ZIP_OOXML",
+                  "HTML",
+                  "SVG",
+                  "IMAGE",
+                  "TEXT",
+                  "OTHER",
+                  "UNKNOWN"
+                ]
+              },
+              "double_ext": {
+                "type": "boolean"
+              },
+              "zip_suspicious_entry": {
+                "type": "boolean"
+              },
+              "size_bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 26214400
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sum_weights",
+        "override_floor",
+        "risk_score",
+        "risk_level",
+        "evidences"
+      ],
+      "properties": {
+        "sum_weights": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "override_floor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "risk_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "risk_level": {
+          "type": "string",
+          "enum": [
+            "MEDIUM",
+            "HIGH"
+          ]
+        },
+        "evidences": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 21,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_id",
+              "dimension",
+              "weight",
+              "summary"
+            ],
+            "properties": {
+              "rule_id": {
+                "type": "string",
+                "pattern": "^R-[A-Z]+-[0-9]{3}$"
+              },
+              "dimension": {
+                "type": "string",
+                "enum": [
+                  "identity_auth",
+                  "lookalike_domain",
+                  "phishing_url",
+                  "attachment_magic",
+                  "blacklist_bait"
+                ]
+              },
+              "weight": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "override_floor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "domain": {
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+([a-z]{2,63}|xn--[a-z0-9-]{2,59})$"
+    },
+    "auth_result": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "softfail",
+        "neutral",
+        "none",
+        "temperror",
+        "permerror",
+        "unknown"
+      ]
+    }
+  }
+}
