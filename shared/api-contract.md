@@ -1,7 +1,7 @@
 # 核心 API 契约（v1.0 冻结）
 
-> 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v3.2 §6，与 `schemas/*.schema.json`、`rules.json` 配套使用。
-> 本文件定义 9 组接口（共 16 个路径），客户端、服务端、Web 前端一律以此为准。
+> 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v4.0 §3.5，与 `schemas/*.schema.json`、`rules.json` 配套使用。
+> 本文件定义 9 组接口（共 15 个路径 / 18 个操作），客户端、服务端、Web 前端一律以此为准。
 
 ## 0. 通用约定
 
@@ -12,7 +12,7 @@
 | 传输 | 生产环境强制 HTTPS；本地演示允许 `http://127.0.0.1` |
 | 角色枚举 | `employee`（员工）/ `admin`（安全管理员）/ `auditor`（审计员） |
 | 密码存储 | `bcrypt` 加盐哈希 |
-| Agent Token 绑定 | 每个 Token 绑定 `(user_id, client_id)`，服务端记录标签、创建时间、吊销状态；员工只能为本人签发，管理员可指定任意 `user_id`；账号停用时吊销名下全部 Token |
+| Agent Token 绑定 | 每个 Token 绑定 `(user_id, client_id)`，服务端记录标签、创建时间、吊销状态；`client_id` 由服务端签发 Token 时自动生成（`pg-dev-` + 至少 8 位小写十六进制随机串，数据库唯一约束，偶发撞号自动重生成），员工只填设备备注名；仅自动化测试允许手工指定 `client_id`，重复返回 `409`；员工只能为本人签发，管理员可指定任意 `user_id`；账号停用时吊销名下全部 Token |
 | 分页 | 查询参数 `limit`（默认 100，范围 1~500）、`offset`（默认 0，>= 0）；响应包裹 `{items, total, limit, offset}` |
 | 时间 | 统一 ISO-8601 字符串（带时区偏移） |
 | 告警幂等 | `(client_id, idempotency_key)` 唯一；重复或并发补报返回已有记录，不重复入库 |
@@ -58,14 +58,14 @@
 
 - 鉴权：Web JWT；`employee` 只能操作本人（`user_id` 省略或等于本人），`admin` 可指定任意 `user_id`；`auditor` `403`。
 - 查询列表 `GET /api/v1/tokens`：支持可选筛选 `user_id`（仅 `admin` 生效）、`include_revoked`（默认 `false`）、`limit`/`offset`；响应 `200` 返回 `{items: [{id, client_id, label, user_id, revoked, created_at}], total, limit, offset}`（**绝不返回 Token 明文或哈希**）。
-- 创建请求：
+- 创建请求（普通场景不用传 `client_id`，由服务端自动生成）：
 ```json
-{"client_id": "agent-7a3b9c", "label": "工位电脑", "user_id": 1}
+{"label": "工位电脑", "user_id": 1}
 ```
-`label` 可为 `null`；`client_id` 必须全局唯一，重复返回 `409`。
-- 创建响应 `201`（明文 Token 仅返回一次）：
+`label` 可为 `null`；`user_id` 仅 `admin` 可指定，`employee` 省略或填本人。`client_id` 由服务端自动生成（格式 `pg-dev-` + 至少 8 位小写十六进制随机串，数据库唯一约束，偶发撞号自动重新生成）；仅自动化测试允许手工传 `client_id`，与已有设备重复返回 `409`。
+- 创建响应 `201`（Token 明文仅返回一次，页面将返回的 `client_id` 与 `token` 作为绑定信息一次性展示，员工复制粘贴到客户端配置即完成绑定）：
 ```json
-{"id": 3, "client_id": "agent-7a3b9c", "label": "工位电脑", "user_id": 1, "token": "<明文，仅此一次>", "created_at": "2026-12-15T10:00:00+08:00"}
+{"id": 3, "client_id": "pg-dev-7a3b9c12", "label": "工位电脑", "user_id": 1, "token": "<明文，仅此一次>", "created_at": "2026-12-15T10:00:00+08:00"}
 ```
 - 吊销响应 `200`：`{"id": 3, "revoked": true}`；吊销后该 Token 调用任何 Agent 接口均返回 `401`。
 
@@ -79,7 +79,7 @@
   "status": "REPORTED",
   "deduplicated": false,
   "id": 1,
-  "client_id": "agent-anon-7a3b9c",
+  "client_id": "pg-dev-7a3b9c12",
   "idempotency_key": "sha256:982c6927e7eb0dad7f85285aa263e86d3aeacd5bbd208ae031caad486ec3e98e"
 }
 ```
@@ -91,7 +91,7 @@
 - 请求体：严格符合 `schemas/stats_daily.schema.json`，应用层额外校验 `scanned_total == low + medium + high`，否则 `422`。
 - 幂等：按 `(client_id, date)` 幂等覆盖更新；响应 `200`：
 ```json
-{"status": "ok", "upserted": true, "client_id": "agent-anon-7a3b9c", "date": "2026-12-14"}
+{"status": "ok", "upserted": true, "client_id": "pg-dev-7a3b9c12", "date": "2026-12-14"}
 ```
 - 严禁包含任何域名、主题或附件字段。
 

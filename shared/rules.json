@@ -17,7 +17,7 @@
       "evidence_template": "回复域 {reply_domain} 与发件域 {sender_domain} 不一致",
       "params": {},
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-AUTH-002",
@@ -37,7 +37,7 @@
         ]
       },
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-AUTH-003",
@@ -52,7 +52,7 @@
       "evidence_template": "发现 {auth_header_count} 条互相冲突的认证结果头",
       "params": {},
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-AUTH-004",
@@ -81,7 +81,7 @@
         ]
       },
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-AUTH-005",
@@ -97,7 +97,7 @@
       "evidence_template": "退信地址缺失或与发件域 {sender_domain} 不一致",
       "params": {},
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-DOM-001",
@@ -113,7 +113,7 @@
       "evidence_template": "发件域 {sender_domain} 主体与保护域 {protected_domain} 一致但后缀不同",
       "params": {},
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-DOM-002",
@@ -133,7 +133,7 @@
         "max_distance": 2
       },
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-DOM-003",
@@ -151,7 +151,7 @@
         "max_distance": 1
       },
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-URL-001",
@@ -167,7 +167,7 @@
       "evidence_template": "锚文本域名 {anchor_domain} 与真实跳转域 {href_domain} 不一致",
       "params": {},
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-URL-002",
@@ -183,7 +183,7 @@
       "evidence_template": "链接直接使用 IP 地址 {ip_address}",
       "params": {},
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-URL-003",
@@ -211,7 +211,7 @@
         ]
       },
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-URL-004",
@@ -226,7 +226,7 @@
       "evidence_template": "HTML 正文含密码输入框表单",
       "params": {},
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-URL-005",
@@ -244,7 +244,7 @@
         "min_visible_text_chars": 20
       },
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-ATT-001",
@@ -282,7 +282,7 @@
         ]
       },
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-ATT-002",
@@ -324,7 +324,7 @@
         ]
       },
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-ATT-003",
@@ -363,7 +363,7 @@
         ]
       },
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-ATT-004",
@@ -389,7 +389,7 @@
         ]
       },
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-ATT-005",
@@ -420,7 +420,7 @@
         "max_extension_length": 10
       },
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-BL-001",
@@ -435,7 +435,7 @@
       "evidence_template": "附件 SHA256 命中平台黑名单",
       "params": {},
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-BL-002",
@@ -451,7 +451,7 @@
       "evidence_template": "发件域 {sender_domain} 命中平台黑名单",
       "params": {},
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     },
     {
       "id": "R-BAIT-001",
@@ -504,7 +504,7 @@
         }
       },
       "enabled": true,
-      "source": "D2 需求规格说明书 §3.3"
+      "source": "D2 需求规格说明书 §3.2"
     }
   ],
   "blacklists": {

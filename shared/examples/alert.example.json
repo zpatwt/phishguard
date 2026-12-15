@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "idempotency_key": "sha256:982c6927e7eb0dad7f85285aa263e86d3aeacd5bbd208ae031caad486ec3e98e",
-  "client_id": "agent-anon-7a3b9c",
+  "client_id": "pg-dev-7a3b9c12",
   "local_case_id": "PG-7A3B-20261214-0042",
   "rule_bundle_version": "v1.0.0",
   "ingest_source": "imap_idle",
