@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 820" width="1240" height="820" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <marker id="bf-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="bf-arrow-red" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#DC2626" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="1240" height="820" fill="#FFFFFF"/>
+  <text x="620" y="34" text-anchor="middle" font-size="18" font-weight="700" fill="#0F172A">PhishGuard 核心业务全闭环 · UML 跨角色泳道活动图（Swimlane Activity Diagram）</text>
+
+  <!-- ==================== 4 条垂直泳道 ==================== -->
+  <!-- 泳道 1：本地 Agent (x=28..356, w=328) -->
+  <rect x="28" y="54" width="328" height="736" fill="#F0FDFA" fill-opacity="0.5" stroke="#94A3B8" stroke-width="1.4"/>
+  <rect x="28" y="54" width="328" height="36" fill="#CCFBF1" stroke="#94A3B8" stroke-width="1.4"/>
+  <text x="192" y="77" text-anchor="middle" font-size="13" font-weight="700" fill="#0F766E">泳道 1：本地客户端 Agent</text>
+
+  <!-- 泳道 2：员工 (x=356..644, w=288) -->
+  <rect x="356" y="54" width="288" height="736" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.4"/>
+  <rect x="356" y="54" width="288" height="36" fill="#EFF6FF" stroke="#94A3B8" stroke-width="1.4"/>
+  <text x="500" y="77" text-anchor="middle" font-size="13" font-weight="700" fill="#1D4ED8">泳道 2：员工（employee）</text>
+
+  <!-- 泳道 3：安全管理员 (x=644..948, w=304) -->
+  <rect x="644" y="54" width="304" height="736" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4"/>
+  <rect x="644" y="54" width="304" height="36" fill="#DBEAFE" stroke="#94A3B8" stroke-width="1.4"/>
+  <text x="796" y="77" text-anchor="middle" font-size="13" font-weight="700" fill="#1E40AF">泳道 3：安全管理员（admin）</text>
+
+  <!-- 泳道 4：审计员 (x=948..1212, w=264) -->
+  <rect x="948" y="54" width="264" height="736" fill="#FEFCE8" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1.4"/>
+  <rect x="948" y="54" width="264" height="36" fill="#FEF9C3" stroke="#94A3B8" stroke-width="1.4"/>
+  <text x="1080" y="77" text-anchor="middle" font-size="13" font-weight="700" fill="#A16207">泳道 4：审计员（auditor）</text>
+
+  <!-- ==================== 泳道 1：本地 Agent ==================== -->
+  <circle cx="192" cy="116" r="10" fill="#0F172A"/>
+
+  <g transform="translate(48, 146)" filter="url(#shadow)">
+    <rect x="0" y="0" width="288" height="62" rx="14" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.7"/>
+    <text x="144" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F766E">1. 双模式接入与去重入队</text>
+    <text x="144" y="42" text-anchor="middle" font-size="11" fill="#334155">在线 IMAP IDLE/轮询 · 离线 .eml 导入</text>
+    <text x="144" y="56" text-anchor="middle" font-size="10.5" fill="#64748B">写入本地 SQLite WAL（PENDING）</text>
+  </g>
+
+  <g transform="translate(48, 236)" filter="url(#shadow)">
+    <rect x="0" y="0" width="288" height="64" rx="14" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.7"/>
+    <text x="144" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F766E">2. 内存静态解析与 5 维白盒检测</text>
+    <text x="144" y="42" text-anchor="middle" font-size="11" fill="#334155">21 条规则评分 · 生成证据链与定位号</text>
+    <text x="144" y="57" text-anchor="middle" font-size="10.5" fill="#64748B">硬超时 10s，扫完立即释放正文（SCANNED）</text>
+  </g>
+
+  <!-- 菱形：风险等级 -->
+  <polygon points="192,332 252,360 192,388 132,360" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.8"/>
+  <text x="192" y="364" text-anchor="middle" font-size="11.5" font-weight="700" fill="#854D0E">风险等级?</text>
+
+  <!-- LOW -->
+  <g transform="translate(48, 424)" filter="url(#shadow)">
+    <rect x="0" y="0" width="132" height="66" rx="12" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.5"/>
+    <text x="66" y="22" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0F766E">LOW 仅计数</text>
+    <text x="66" y="40" text-anchor="middle" font-size="10.5" fill="#334155">按天汇总上报</text>
+    <text x="66" y="55" text-anchor="middle" font-size="10.5" fill="#0F766E">零域名外泄</text>
+  </g>
+
+  <!-- Egress Guard -->
+  <g transform="translate(198, 424)" filter="url(#shadow)">
+    <rect x="0" y="0" width="144" height="66" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.7"/>
+    <text x="72" y="22" text-anchor="middle" font-size="11.5" font-weight="700" fill="#B91C1C">3. Egress Guard</text>
+    <text x="72" y="40" text-anchor="middle" font-size="10.5" fill="#7F1D1D">三层出站安检</text>
+    <text x="72" y="55" text-anchor="middle" font-size="10.5" fill="#991B1B">失败即 BLOCKED</text>
+  </g>
+
+  <!-- 幂等上报 -->
+  <g transform="translate(48, 530)" filter="url(#shadow)">
+    <rect x="0" y="0" width="288" height="64" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.7"/>
+    <text x="144" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1D4ED8">4. 脱敏告警幂等上报（REPORTED）</text>
+    <text x="144" y="42" text-anchor="middle" font-size="11" fill="#334155">断网暂存 QUEUED · 联网自动补报</text>
+    <text x="144" y="57" text-anchor="middle" font-size="10.5" fill="#475569">在线且防护模式将 HIGH 移入隔离夹</text>
+  </g>
+
+  <!-- 60s 规则热同步 -->
+  <g transform="translate(48, 650)" filter="url(#shadow)">
+    <rect x="0" y="0" width="288" height="68" rx="14" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8"/>
+    <text x="144" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F766E">7. 全员终端 60s 规则热同步</text>
+    <text x="144" y="42" text-anchor="middle" font-size="11" fill="#334155">If-None-Match (304/200) + sha256 校验</text>
+    <text x="144" y="58" text-anchor="middle" font-size="10.8" fill="#0F766E">同类钓鱼到达立即触发底线 85 拦截</text>
+  </g>
+
+  <!-- ==================== 泳道 2：员工 ==================== -->
+  <g transform="translate(380, 316)" filter="url(#shadow)">
+    <rect x="0" y="0" width="240" height="72" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.7"/>
+    <text x="120" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1D4ED8">接收本机桌面提醒</text>
+    <text x="120" y="43" text-anchor="middle" font-size="11" fill="#334155">查看风险分、命中原因</text>
+    <text x="120" y="59" text-anchor="middle" font-size="11" fill="#475569">获取本机定位号 local_case_id</text>
+  </g>
+
+  <g transform="translate(380, 424)" filter="url(#shadow)">
+    <rect x="0" y="0" width="240" height="66" rx="14" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.6"/>
+    <text x="120" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F766E">本机 CLI 凭定位号反查原信</text>
+    <text x="120" y="42" text-anchor="middle" font-size="11" fill="#334155">确认是否真实钓鱼或正常业务</text>
+    <text x="120" y="57" text-anchor="middle" font-size="10.5" fill="#64748B">原信始终留在本机，永不上传</text>
+  </g>
+
+  <g transform="translate(380, 530)" filter="url(#shadow)">
+    <rect x="0" y="0" width="240" height="64" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6"/>
+    <text x="120" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1D4ED8">Web 个人视图与误报申诉</text>
+    <text x="120" y="42" text-anchor="middle" font-size="11" fill="#334155">仅看本人告警 / 提交 appeal 申诉</text>
+    <text x="120" y="57" text-anchor="middle" font-size="10.5" fill="#64748B">管理本人设备 Token</text>
+  </g>
+
+  <!-- ==================== 泳道 3：安全管理员 ==================== -->
+  <g transform="translate(668, 396)" filter="url(#shadow)">
+    <rect x="0" y="0" width="256" height="72" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.7"/>
+    <text x="128" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1E40AF">5. 全组织告警研判与看板监控</text>
+    <text x="128" y="42" text-anchor="middle" font-size="11" fill="#334155">查看脱敏线索、证据链与员工申诉</text>
+    <text x="128" y="58" text-anchor="middle" font-size="10.5" fill="#64748B">无法访问审计日志（严格返回 403）</text>
+  </g>
+
+  <g transform="translate(668, 526)" filter="url(#shadow)">
+    <rect x="0" y="0" width="256" height="76" rx="14" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.8"/>
+    <text x="128" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#B91C1C">6. 处置告警与一键拉黑发版</text>
+    <text x="128" y="42" text-anchor="middle" font-size="11" fill="#7F1D1D">确认恶意 / 标记误报 / 拉黑域或 SHA256</text>
+    <text x="128" y="59" text-anchor="middle" font-size="10.8" fill="#991B1B">同事务递增规则版本 + 写入审计哈希链</text>
+  </g>
+
+  <!-- ==================== 泳道 4：审计员 ==================== -->
+  <g transform="translate(968, 526)" filter="url(#shadow)">
+    <rect x="0" y="0" width="224" height="76" rx="14" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.8"/>
+    <text x="112" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#854D0E">8. 独立审计与哈希链校验</text>
+    <text x="112" y="42" text-anchor="middle" font-size="11" fill="#713F12">全站只读查看告警、规则与日志</text>
+    <text x="112" y="59" text-anchor="middle" font-size="10.8" fill="#713F12">导出锚点并校验篡改 / 删行 / 截断</text>
+  </g>
+
+  <!-- 终态 ◉ -->
+  <g transform="translate(1080, 684)">
+    <circle cx="0" cy="0" r="13" fill="#FFFFFF" stroke="#0F172A" stroke-width="2"/>
+    <circle cx="0" cy="0" r="8" fill="#0F172A"/>
+  </g>
+
+  <!-- ==================== 活动连线 ==================== -->
+  <g fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#bf-arrow)">
+    <!-- 泳道 1 纵向 -->
+    <line x1="192" y1="126" x2="192" y2="142"/>
+    <line x1="192" y1="208" x2="192" y2="232"/>
+    <line x1="192" y1="300" x2="192" y2="328"/>
+    <!-- LOW 分支 -->
+    <polyline points="132,360 114,360 114,420"/>
+    <!-- MEDIUM/HIGH -> Egress Guard & 员工提醒 -->
+    <polyline points="252,360 270,360 270,420" stroke="#DC2626" marker-end="url(#bf-arrow-red)"/>
+    <line x1="252" y1="360" x2="376" y2="360"/>
+
+    <!-- Egress Guard -> 幂等上报 -->
+    <polyline points="270,490 270,526"/>
+
+    <!-- 员工纵向 -->
+    <line x1="500" y1="388" x2="500" y2="420"/>
+    <line x1="500" y1="490" x2="500" y2="526"/>
+    <!-- 员工申诉 -> 管理员研判 -->
+    <polyline points="620,562 654,562 654,432 664,432"/>
+
+    <!-- 幂等上报 -> 管理员研判（走清晰横纵线） -->
+    <polyline points="336,562 368,562 368,622 658,622 658,448 664,448"/>
+
+    <!-- 管理员纵向 -->
+    <line x1="796" y1="468" x2="796" y2="522" stroke="#DC2626" marker-end="url(#bf-arrow-red)"/>
+
+    <!-- 管理员发布新规则 -> 终端 60s 热同步 -->
+    <polyline points="796,602 796,684 340,684"/>
+
+    <!-- 管理员写入审计链 -> 审计员核验 -->
+    <line x1="924" y1="564" x2="964" y2="564"/>
+
+    <!-- 审计员 + 终端热同步 -> 终态 -->
+    <line x1="1080" y1="602" x2="1080" y2="668"/>
+    <polyline points="192,718 192,756 1080,756 1080,700"/>
+  </g>
+
+  <!-- 守卫与流转标签 -->
+  <g font-size="11" font-weight="700">
+    <text x="86" y="352" fill="#0F766E">[LOW]</text>
+    <rect x="256" y="336" width="108" height="18" rx="3" fill="#FFFFFF"/>
+    <text x="260" y="349" fill="#DC2626">[MEDIUM / HIGH]</text>
+    <text x="292" y="512" fill="#0F766E">[安检通过]</text>
+    <text x="564" y="676" fill="#1D4ED8">发布新规则版本 → 60s 内下发全员</text>
+    <rect x="926" y="541" width="42" height="16" rx="3" fill="#FFFFFF"/>
+    <text x="930" y="553" fill="#A16207">审计链</text>
+  </g>
+</svg>

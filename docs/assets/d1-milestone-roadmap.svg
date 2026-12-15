@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <marker id="rm-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="106%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="480" fill="#FFFFFF"/>
+  <text x="600" y="34" text-anchor="middle" font-size="18" font-weight="700" fill="#0F172A">PhishGuard 五日里程碑、检查门禁与关键路径路线图（D1 → D5）</text>
+
+  <!-- 顶部主时间轴 -->
+  <line x1="120" y1="84" x2="1080" y2="84" stroke="#CBD5E1" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- 5 个里程碑圆点与卡片（x = 120, 360, 600, 840, 1080） -->
+  <!-- D1 -->
+  <circle cx="120" cy="84" r="16" fill="#0D9488" stroke="#FFFFFF" stroke-width="3"/>
+  <text x="120" y="89" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">D1</text>
+  <g transform="translate(26, 118)" filter="url(#shadow)">
+    <rect x="0" y="0" width="188" height="236" rx="10" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.8"/>
+    <rect x="0" y="0" width="188" height="34" rx="10" fill="#CCFBF1"/>
+    <rect x="0" y="22" width="188" height="12" fill="#CCFBF1"/>
+    <text x="94" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0F766E">D1 立项定界 ✓</text>
+    <g font-size="11.5" fill="#1E293B">
+      <text x="12" y="56" font-weight="700" fill="#0F766E">门禁：明确做什么</text>
+      <text x="12" y="78">• 定稿立项报告 v7.0</text>
+      <text x="12" y="98">• 锁定隐私三条红线</text>
+      <text x="12" y="118">• 明确技术栈与分工</text>
+      <text x="12" y="138">• 制定五日排期与降级</text>
+      <text x="12" y="158">• 初始化 Gitee 仓库</text>
+    </g>
+    <rect x="12" y="192" width="164" height="30" rx="6" fill="#0D9488"/>
+    <text x="94" y="211" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">已完成 · 交付 D1</text>
+  </g>
+
+  <!-- D2 -->
+  <circle cx="360" cy="84" r="16" fill="#0D9488" stroke="#FFFFFF" stroke-width="3"/>
+  <text x="360" y="89" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">D2</text>
+  <g transform="translate(266, 118)" filter="url(#shadow)">
+    <rect x="0" y="0" width="188" height="236" rx="10" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.8"/>
+    <rect x="0" y="0" width="188" height="34" rx="10" fill="#CCFBF1"/>
+    <rect x="0" y="22" width="188" height="12" fill="#CCFBF1"/>
+    <text x="94" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0F766E">D2 需求与契约 ✓</text>
+    <g font-size="11.5" fill="#1E293B">
+      <text x="12" y="56" font-weight="700" fill="#0F766E">门禁：需求与契约冻结</text>
+      <text x="12" y="78">• 定稿 D2 规格书 v3.1</text>
+      <text x="12" y="98">• 全套 UML 矢量图</text>
+      <text x="12" y="118">• 冻结 shared/ 契约区</text>
+      <text x="12" y="138">• 21 条白盒规则口径</text>
+      <text x="12" y="158">• Dovecot 9 项冒烟通过</text>
+    </g>
+    <rect x="12" y="192" width="164" height="30" rx="6" fill="#0D9488"/>
+    <text x="94" y="211" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">已完成 · 契约冻结</text>
+  </g>
+
+  <!-- D3 -->
+  <circle cx="600" cy="84" r="16" fill="#2563EB" stroke="#FFFFFF" stroke-width="3"/>
+  <text x="600" y="89" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">D3</text>
+  <g transform="translate(506, 118)" filter="url(#shadow)">
+    <rect x="0" y="0" width="188" height="236" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8"/>
+    <rect x="0" y="0" width="188" height="34" rx="10" fill="#DBEAFE"/>
+    <rect x="0" y="22" width="188" height="12" fill="#DBEAFE"/>
+    <text x="94" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#1D4ED8">D3 详细设计</text>
+    <g font-size="11.5" fill="#1E293B">
+      <text x="12" y="56" font-weight="700" fill="#1D4ED8">门禁：设计评审通过</text>
+      <text x="12" y="78">• 双 SQLite ER 与 DDL</text>
+      <text x="12" y="98">• OpenAPI 完整示例</text>
+      <text x="12" y="118">• 30+ 封标准评测集</text>
+      <text x="12" y="138">• 规则权重误报校准</text>
+      <text x="12" y="158">• 启动核心代码骨架</text>
+    </g>
+    <rect x="12" y="192" width="164" height="30" rx="6" fill="#2563EB"/>
+    <text x="94" y="211" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">下一阶段 · 关键路径</text>
+  </g>
+
+  <!-- D4 -->
+  <circle cx="840" cy="84" r="16" fill="#2563EB" stroke="#FFFFFF" stroke-width="3"/>
+  <text x="840" y="89" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">D4</text>
+  <g transform="translate(746, 118)" filter="url(#shadow)">
+    <rect x="0" y="0" width="188" height="236" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.6"/>
+    <rect x="0" y="0" width="188" height="34" rx="10" fill="#E2E8F0"/>
+    <rect x="0" y="22" width="188" height="12" fill="#E2E8F0"/>
+    <text x="94" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#1E293B">D4 实现与联调测试</text>
+    <g font-size="11.5" fill="#1E293B">
+      <text x="12" y="56" font-weight="700" fill="#334155">门禁：P0 准入线全过</text>
+      <text x="12" y="78">• 上午打通 Agent 闭环</text>
+      <text x="12" y="98">• 下午联调 API + Web</text>
+      <text x="12" y="118">• 脏数据 6/6 全拦截</text>
+      <text x="12" y="138">• 组员互投盲测 + 混淆矩阵</text>
+      <text x="12" y="158">• 晚间冻结演示版本</text>
+    </g>
+    <rect x="12" y="192" width="164" height="30" rx="6" fill="#475569"/>
+    <text x="94" y="211" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">集成测试 + 测试报告</text>
+  </g>
+
+  <!-- D5 -->
+  <circle cx="1080" cy="84" r="16" fill="#CA8A04" stroke="#FFFFFF" stroke-width="3"/>
+  <text x="1080" y="89" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">D5</text>
+  <g transform="translate(986, 118)" filter="url(#shadow)">
+    <rect x="0" y="0" width="188" height="236" rx="10" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.8"/>
+    <rect x="0" y="0" width="188" height="34" rx="10" fill="#FEF08A"/>
+    <rect x="0" y="22" width="188" height="12" fill="#FEF08A"/>
+    <text x="94" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#854D0E">D5 交付与验收</text>
+    <g font-size="11.5" fill="#1E293B">
+      <text x="12" y="56" font-weight="700" fill="#A16207">门禁：最终验收（75%）</text>
+      <text x="12" y="78">• D1–D4 完整文档包</text>
+      <text x="12" y="98">• 一键启动可复现源码</text>
+      <text x="12" y="118">• 真实渐进 Git 历史</text>
+      <text x="12" y="138">• 5–8 分钟现场闭环演示</text>
+      <text x="12" y="158">• 断网应急预案 + PPT</text>
+    </g>
+    <rect x="12" y="192" width="164" height="30" rx="6" fill="#CA8A04"/>
+    <text x="94" y="211" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">最终交付验收</text>
+  </g>
+
+  <!-- 阶段间箭头 -->
+  <g fill="none" stroke="#2563EB" stroke-width="2" marker-end="url(#rm-arrow)">
+    <line x1="216" y1="236" x2="262" y2="236"/>
+    <line x1="456" y1="236" x2="502" y2="236"/>
+    <line x1="696" y1="236" x2="742" y2="236"/>
+    <line x1="936" y1="236" x2="982" y2="236"/>
+  </g>
+
+  <!-- 底部关键路径与裁剪底线提示条 -->
+  <g transform="translate(26, 384)">
+    <rect x="0" y="0" width="1148" height="72" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4"/>
+    <text x="18" y="24" font-size="12.5" font-weight="700" fill="#0F172A">关键路径与工期裁剪护栏：</text>
+    <text x="18" y="45" font-size="11.5" fill="#334155">• 关键路径：D2 锁定契约与 IMAP 连通 → D3 落库/接口设计与 30+ 评测集校准 → D4 上午打通客户端、下午联调 Web、晚间冻结演示版。</text>
+    <text x="18" y="63" font-size="11.5" fill="#DC2626">• 裁剪顺序（永不牺牲 P0 闭环与隐私红线）：① 防护模式服务器端隔离 → ② WatchDir / .mbox 导入 → ③ P1 个人拓展功能。</text>
+  </g>
+</svg>

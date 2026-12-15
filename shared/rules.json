@@ -9,7 +9,7 @@
       "dimension": "identity_auth",
       "weight": 20,
       "floor": null,
-      "condition": "Reply-To 存在且可解析，其注册域 eTLD+1 与 From 注册域不一致，且两个域均不在 protected_domains 中",
+      "condition": "Reply-To 存在且可解析，其注册域 eTLD+1 与 From 注册域不一致，且并非两个域同时在 protected_domains 中",
       "exceptions": [
         "Reply-To 为空或缺失时不命中",
         "两个域都在 protected_domains 白名单中时不命中"
@@ -89,9 +89,10 @@
       "dimension": "identity_auth",
       "weight": 15,
       "floor": null,
-      "condition": "Return-Path 头缺失、为空，或其注册域 eTLD+1 与 From 注册域不一致",
+      "condition": "Return-Path 头缺失、为空（排除标准退信通知 DSN <>），或其注册域 eTLD+1 与 From 注册域不一致",
       "exceptions": [
-        "Return-Path 与 From 同域时不命中"
+        "Return-Path 与 From 同域时不命中",
+        "标准退信通知（DSN）的空路径 <> 不命中"
       ],
       "evidence_template": "退信地址缺失或与发件域 {sender_domain} 不一致",
       "params": {},

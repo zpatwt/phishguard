@@ -1,6 +1,6 @@
 # 客户端本地 SQLite 状态机（4+2 冻结契约）
 
-> 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v2.4 §3.4。
+> 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v3.1 §3.4。
 
 ## 1. 存储与去重
 
@@ -25,27 +25,20 @@
 
 ## 3. 状态迁移
 
-```mermaid
-flowchart LR
-  P["PENDING<br/>已去重入队"] --> S["SCANNED<br/>检测完成"]
-  S -->|"LOW"| C["仅累计本地当日计数<br/>按天汇总 POST /stats/daily"]
-  S -->|"MEDIUM / HIGH"| G["Egress Guard 出站安检"]
-  G -->|"通过"| Q["QUEUED<br/>等待上报"]
-  G -->|"不通过"| B["BLOCKED<br/>禁止发送与重试"]
-  Q -->|"平台 200 / 201 确认"| R["REPORTED<br/>处理完成"]
-  P -.->|"解析异常 / 网络重试超限"| F["FAILED<br/>隔离，可受限重试"]
-```
+![客户端本地 SQLite 4+2 UML 状态机图](../docs/assets/d2-state-local-queue.svg)
 
 | 迁移 | 触发条件 |
 | --- | --- |
 | → `PENDING` | 在线 IMAP 拉取或离线 `.eml` 导入，按内容哈希去重入队 |
-| `PENDING` → `SCANNED` | Worker 在内存完成解析与 5 维评分（超时 10 秒） |
-| `SCANNED` → 当日计数 | 判定为 `LOW`，不逐封上报、不上报任何域名 |
-| `SCANNED` → `QUEUED` | 判定为 `MEDIUM / HIGH`，组装脱敏载荷并通过 `Egress Guard` |
-| `SCANNED` → `BLOCKED` | `Egress Guard` 任一校验失败 |
-| `QUEUED` → `REPORTED` | `POST /api/v1/alerts` 返回 200/201 |
-| 任意解析态 → `FAILED` | 解析异常、超时或网络重试超次 |
-| 进程异常重启 | 未完成 `PENDING` / `QUEUED` 自动恢复；`REPORTED` / `BLOCKED` 不再重试 |
+| `PENDING` → `SCANNED` | Worker 在内存完成解析与 5 维评分（硬超时 10 秒） |
+| `PENDING` → `FAILED` | MIME 畸形、ZIP 损坏或 10 秒硬超时（`fail_stage=PARSE`） |
+| `SCANNED` → 终结（当日计数） | 判定为 `LOW`，同事务累加本地当日计数并置 `counted=true`，不逐封上报、不上报任何域名 |
+| `SCANNED` → `QUEUED` | 判定为 `MEDIUM / HIGH`，组装脱敏载荷并通过 `Egress Guard` 三层安检 |
+| `SCANNED` → `BLOCKED` | `Egress Guard` 任一校验失败（安全阻断终态，严禁发包与自动重试） |
+| `QUEUED` → `REPORTED` | `POST /api/v1/alerts` 返回 200 / 201 幂等确认 |
+| `QUEUED` → `FAILED` | 网络重试超上限或服务端返回 `422` 契约拒绝（`fail_stage=REPORT`） |
+| `FAILED` → `PENDING` / `QUEUED` | 按 `fail_stage`（`PARSE` 回 `PENDING`、`REPORT` 回 `QUEUED`）执行受限指数退避重试 |
+| 进程异常重启 | 未完成 `PENDING` 重拉再检；未计数 `SCANNED(LOW)` 补计；`QUEUED` 直接补报已存载荷；`REPORTED`/`BLOCKED` 不再重试 |
 
 ## 4. 在线 / 离线模式差异
 

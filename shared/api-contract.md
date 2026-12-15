@@ -1,7 +1,7 @@
 # 核心 API 契约（v1.0 冻结）
 
-> 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v2.4 §6，与 `schemas/*.schema.json`、`rules.json` 配套使用。
-> 本文件定义 9 组接口（共 13 个路径），客户端、服务端、Web 前端一律以此为准。
+> 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v3.1 §6，与 `schemas/*.schema.json`、`rules.json` 配套使用。
+> 本文件定义 9 组接口（共 14 个路径），客户端、服务端、Web 前端一律以此为准。
 
 ## 0. 通用约定
 
@@ -26,7 +26,7 @@
 | # | 接口组 | 方法 | 路径 | 鉴权 / 角色 |
 | --- | --- | --- | --- | --- |
 | 1 | 登录 | POST | `/api/v1/auth/login` | 公开 |
-| 2 | Agent Token 管理 | POST / DELETE | `/api/v1/tokens`、`/api/v1/tokens/{id}` | Web JWT：员工（仅本人）/ 管理员（任意用户） |
+| 2 | Agent Token 管理 | GET / POST / DELETE | `/api/v1/tokens`、`/api/v1/tokens/{id}` | Web JWT：员工（仅本人）/ 管理员（任意用户） |
 | 3 | 告警上报 | POST | `/api/v1/alerts` | Agent Token |
 | 4 | 每日计数上报 | POST | `/api/v1/stats/daily` | Agent Token |
 | 5 | 规则热同步 | GET | `/api/v1/rules/latest` | Agent Token |
@@ -54,9 +54,10 @@
 ```
 - 失败：凭据错误 `401`；账号停用 `403`。
 
-### 2.2 `POST /api/v1/tokens` / `DELETE /api/v1/tokens/{id}`
+### 2.2 `GET /api/v1/tokens` / `POST /api/v1/tokens` / `DELETE /api/v1/tokens/{id}`
 
 - 鉴权：Web JWT；`employee` 只能操作本人（`user_id` 省略或等于本人），`admin` 可指定任意 `user_id`；`auditor` `403`。
+- 查询列表 `GET /api/v1/tokens`：支持可选筛选 `user_id`（仅 `admin` 生效）、`include_revoked`（默认 `false`）、`limit`/`offset`；响应 `200` 返回 `{items: [{id, client_id, label, user_id, revoked, created_at}], total, limit, offset}`（**绝不返回 Token 明文或哈希**）。
 - 创建请求：
 ```json
 {"client_id": "agent-7a3b9c", "label": "工位电脑", "user_id": 1}
@@ -133,9 +134,9 @@
 ```json
 {"action": "appeal|confirm_malicious|false_positive|blocklist", "reason": null, "blacklist_type": "sender_domain|attachment_sha256|null", "blacklist_value": null}
 ```
-  - `employee`：仅可对本人告警执行 `appeal`，状态变为 `appealed`；
+  - `employee`：仅可对本人处于 `pending` 状态的告警执行 `appeal`，状态变为 `appealed`（对非 `pending` 告警重复申诉返回 `409`）；
   - `admin`：可执行 `confirm_malicious`、`false_positive`、`blocklist`，审计员 `403`；
-  - `blocklist` 省略 `blacklist_type/value` 时，默认取该告警的 `sender_domain` 与全部附件 `sha256` 写入黑名单，并自动发布新的规则版本（版本号补丁位自增）；
+  - `blocklist` 省略 `blacklist_type/value` 时，默认取该告警的 `sender_domain` 与全部附件 `sha256` 写入黑名单，自动发布新的规则版本（版本号补丁位自增），并将该告警 `verdict_status` 置为 `confirmed_malicious`（与审计日志处于同一事务）；
   - 响应：`{"id": 1, "verdict_status": "confirmed_malicious", "action": "confirm_malicious", "published_rule_version": null}`；执行 `blocklist` 时 `published_rule_version` 为新版本号。
 
 ### 2.7 `GET /api/v1/rules` / `PUT /api/v1/rules`
@@ -181,4 +182,4 @@
 ```json
 {"valid": true, "checked_entries": 10, "first_invalid_seq": null, "reason": null, "anchor_match": true}
 ```
-- 哈希链：`entry_hash = sha256(canonical(seq_id, ts, operator, action, target, detail, prev_hash))`，首条 `prev_hash` 为 64 个 `"0"`；可检出内容篡改、中间删行、锚点失配、整链重算或尾截断。
+- 哈希链：`entry_hash = sha256(canonical_json(seq_id, ts, actor, actor_role, action, target, detail, prev_hash))`，首条 `prev_hash` 为 64 个 `"0"`；可检出内容篡改、中间删行、锚点失配、整链重算或尾截断。
