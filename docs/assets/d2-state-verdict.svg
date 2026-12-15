@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 650" width="1180" height="650" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <marker id="st-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="st-arrow-red" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#DC2626" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- 纯白背景 -->
+  <rect x="0" y="0" width="1180" height="650" fill="#FFFFFF"/>
+
+  <!-- 标题 -->
+  <text x="590" y="34" text-anchor="middle" font-size="18" font-weight="700" fill="#0F172A">Web 管理平台告警处置 · UML 状态机图（State Machine Diagram）</text>
+
+  <!-- ==================== 初态（实心黑圆） ==================== -->
+  <circle cx="80" cy="185" r="11" fill="#0F172A"/>
+
+  <!-- ==================== 转换连线层 ==================== -->
+  <g fill="none" stroke="#334155" stroke-width="1.6">
+    <!-- 初态 -> pending -->
+    <line x1="91" y1="185" x2="215" y2="185" marker-end="url(#st-arrow)"/>
+
+    <!-- pending -> appealed (向下) -->
+    <line x1="345" y1="240" x2="345" y2="392" marker-end="url(#st-arrow)"/>
+
+    <!-- pending -> confirmed_malicious (向右) -->
+    <line x1="470" y1="185" x2="725" y2="185" stroke="#DC2626" marker-end="url(#st-arrow-red)"/>
+
+    <!-- pending -> false_positive (斜向右下) -->
+    <path d="M 465 232 L 732 398" marker-end="url(#st-arrow)"/>
+
+    <!-- appealed -> confirmed_malicious (斜向右上) -->
+    <path d="M 465 404 L 732 238" stroke="#DC2626" marker-end="url(#st-arrow-red)"/>
+
+    <!-- appealed -> false_positive (向右) -->
+    <line x1="470" y1="450" x2="725" y2="450" marker-end="url(#st-arrow)"/>
+
+    <!-- confirmed_malicious <-> false_positive (右侧双向改判) -->
+    <path d="M 820 240 L 820 392" marker-end="url(#st-arrow)"/>
+    <path d="M 915 395 L 915 243" stroke="#DC2626" marker-end="url(#st-arrow-red)"/>
+
+    <!-- confirmed_malicious 自环：补充一键拉黑 -->
+    <path d="M 985 158 C 1065 128, 1065 240, 988 212" stroke="#DC2626" marker-end="url(#st-arrow-red)"/>
+  </g>
+
+  <!-- ==================== 转换标签（白底防压线） ==================== -->
+  <g font-size="11.5" text-anchor="middle">
+    <!-- 初态 -> pending -->
+    <text x="154" y="162" fill="#0F172A" font-weight="600">Agent 上报</text>
+    <text x="154" y="177" fill="#64748B">MEDIUM / HIGH</text>
+
+    <!-- pending -> appealed -->
+    <rect x="234" y="294" width="222" height="36" rx="4" fill="#FFFFFF"/>
+    <text x="345" y="309" fill="#1D4ED8" font-weight="600">appeal [employee 且为本人告警]</text>
+    <text x="345" y="325" fill="#475569">/ 写入 reason 与审计日志</text>
+
+    <!-- pending -> confirmed_malicious -->
+    <rect x="498" y="140" width="204" height="36" rx="4" fill="#FFFFFF"/>
+    <text x="600" y="155" fill="#DC2626" font-weight="600">confirm_malicious / blocklist [admin]</text>
+    <text x="600" y="171" fill="#475569">/ blocklist 自动拉黑并发布新规则</text>
+
+    <!-- pending -> false_positive -->
+    <rect x="524" y="254" width="154" height="22" rx="3" fill="#FFFFFF"/>
+    <text x="601" y="269" fill="#0F766E" font-weight="600">false_positive [admin]</text>
+
+    <!-- appealed -> confirmed_malicious -->
+    <rect x="502" y="352" width="198" height="22" rx="3" fill="#FFFFFF"/>
+    <text x="601" y="367" fill="#DC2626" font-weight="600">confirm_malicious / blocklist [admin]</text>
+
+    <!-- appealed -> false_positive -->
+    <rect x="504" y="424" width="194" height="36" rx="4" fill="#FFFFFF"/>
+    <text x="601" y="439" fill="#0F766E" font-weight="600">false_positive [admin]</text>
+    <text x="601" y="455" fill="#475569">/ 采纳申诉，记入误报统计</text>
+
+    <!-- confirmed -> fp -->
+    <rect x="742" y="302" width="106" height="30" rx="4" fill="#FFFFFF"/>
+    <text x="795" y="315" fill="#475569" font-weight="600">false_positive</text>
+    <text x="795" y="329" fill="#64748B">[admin 改判]</text>
+
+    <!-- fp -> confirmed -->
+    <rect x="920" y="302" width="132" height="30" rx="4" fill="#FFFFFF"/>
+    <text x="986" y="315" fill="#DC2626" font-weight="600">confirm / blocklist</text>
+    <text x="986" y="329" fill="#64748B">[admin 改判/拉黑]</text>
+
+    <!-- 自环标签 -->
+    <rect x="1018" y="164" width="144" height="44" rx="4" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+    <text x="1090" y="181" fill="#DC2626" font-weight="700">blocklist [admin]</text>
+    <text x="1090" y="198" fill="#7F1D1D">/ 补充拉黑并发布规则</text>
+  </g>
+
+  <!-- ==================== 状态 1：pending ==================== -->
+  <g transform="translate(220, 130)" filter="url(#shadow)">
+    <rect x="0" y="0" width="250" height="110" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+    <path d="M 0 14 Q 0 0 14 0 L 236 0 Q 250 0 250 14 L 250 36 L 0 36 Z" fill="#EFF6FF"/>
+    <line x1="0" y1="36" x2="250" y2="36" stroke="#BFDBFE" stroke-width="1.2"/>
+    <text x="125" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#1D4ED8">pending（待处置）</text>
+    <g font-size="11.5" fill="#334155">
+      <text x="14" y="58">entry / 入库脱敏告警，归属 Token user_id</text>
+      <text x="14" y="78">do / 展示于员工本人与全组织待办列表</text>
+      <text x="14" y="98" fill="#64748B">guard / 仅此状态允许员工发起 appeal</text>
+    </g>
+  </g>
+
+  <!-- ==================== 状态 2：appealed ==================== -->
+  <g transform="translate(220, 395)" filter="url(#shadow)">
+    <rect x="0" y="0" width="250" height="110" rx="14" fill="#FFFFFF" stroke="#CA8A04" stroke-width="2"/>
+    <path d="M 0 14 Q 0 0 14 0 L 236 0 Q 250 0 250 14 L 250 36 L 0 36 Z" fill="#FEFCE8"/>
+    <line x1="0" y1="36" x2="250" y2="36" stroke="#FDE047" stroke-width="1.2"/>
+    <text x="125" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#A16207">appealed（已申诉）</text>
+    <g font-size="11.5" fill="#334155">
+      <text x="14" y="58">entry / 记录申诉理由与时间 + 写审计</text>
+      <text x="14" y="78">do / 置顶待安全管理员人工复核</text>
+      <text x="14" y="98" fill="#64748B">guard / 重复申诉返回 HTTP 409</text>
+    </g>
+  </g>
+
+  <!-- ==================== 状态 3：confirmed_malicious ==================== -->
+  <g transform="translate(730, 130)" filter="url(#shadow)">
+    <rect x="0" y="0" width="255" height="110" rx="14" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+    <path d="M 0 14 Q 0 0 14 0 L 241 0 Q 255 0 255 14 L 255 36 L 0 36 Z" fill="#FEF2F2"/>
+    <line x1="0" y1="36" x2="255" y2="36" stroke="#FECACA" stroke-width="1.2"/>
+    <text x="127" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#B91C1C">confirmed_malicious（确认恶意）</text>
+    <g font-size="11.5" fill="#334155">
+      <text x="14" y="58">entry / 计入确认恶意率 + 同事务写审计</text>
+      <text x="14" y="78">do / 若由 blocklist 触发则发布新规则版本</text>
+      <text x="14" y="98" fill="#64748B">guard / 员工不可再申诉（返 409）</text>
+    </g>
+  </g>
+
+  <!-- ==================== 状态 4：false_positive ==================== -->
+  <g transform="translate(730, 395)" filter="url(#shadow)">
+    <rect x="0" y="0" width="255" height="110" rx="14" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+    <path d="M 0 14 Q 0 0 14 0 L 241 0 Q 255 0 255 14 L 255 36 L 0 36 Z" fill="#F0FDFA"/>
+    <line x1="0" y1="36" x2="255" y2="36" stroke="#99F6E4" stroke-width="1.2"/>
+    <text x="127" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#0F766E">false_positive（已标记误报）</text>
+    <g font-size="11.5" fill="#334155">
+      <text x="14" y="58">entry / 计入误报率 + 同事务写审计</text>
+      <text x="14" y="78">do / 供后续规则权重/白名单优化参考</text>
+      <text x="14" y="98" fill="#64748B">guard / 员工不可再申诉（返 409）</text>
+    </g>
+  </g>
+
+  <!-- ==================== 底部 UML Note ==================== -->
+  <g transform="translate(65, 558)">
+    <path d="M 0 0 L 1033 0 L 1050 17 L 1050 64 L 0 64 Z" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.3"/>
+    <path d="M 1033 0 L 1033 17 L 1050 17" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.3"/>
+    <text x="16" y="22" font-size="12" font-weight="700" fill="#854D0E">三权分立与事务约束：</text>
+    <text x="16" y="42" font-size="11.5" fill="#713F12">1. 审计员（auditor）调用 PATCH /api/v1/alerts/{id}/verdict 一律返回 HTTP 403；员工越权操作他人告警返回 HTTP 404。</text>
+    <text x="16" y="58" font-size="11.5" fill="#713F12">2. 一键拉黑（blocklist）省略具体指标时默认拉黑该告警 sender_domain 与全部附件 sha256，并在同一事务中递增发布规则版本与追加审计日志。</text>
+  </g>
+</svg>

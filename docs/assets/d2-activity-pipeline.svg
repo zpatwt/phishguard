@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 880" width="1240" height="880" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <marker id="p-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="p-arrow-red" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#DC2626" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="1240" height="880" fill="#FFFFFF"/>
+  <text x="620" y="32" text-anchor="middle" font-size="18" font-weight="700" fill="#0F172A">双模式接入与本地处理流水线 · UML 泳道活动图（Activity Diagram with Swimlanes）</text>
+
+  <!-- ==================== 3 条 UML 垂直泳道（Partition） ==================== -->
+  <!-- 泳道 1：x=30..410 (w=380) -->
+  <rect x="30" y="54" width="380" height="796" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4"/>
+  <rect x="30" y="54" width="380" height="36" fill="#EFF6FF" stroke="#94A3B8" stroke-width="1.4"/>
+  <text x="220" y="77" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1D4ED8">泳道 1：双模式接入层（Ingest）</text>
+
+  <!-- 泳道 2：x=410..810 (w=400) -->
+  <rect x="410" y="54" width="400" height="796" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.4"/>
+  <rect x="410" y="54" width="400" height="36" fill="#F0FDFA" stroke="#94A3B8" stroke-width="1.4"/>
+  <text x="610" y="77" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0F766E">泳道 2：Worker 检测与本地响应引擎</text>
+
+  <!-- 泳道 3：x=810..1210 (w=400) -->
+  <rect x="810" y="54" width="400" height="796" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4"/>
+  <rect x="810" y="54" width="400" height="36" fill="#FEFCE8" stroke="#94A3B8" stroke-width="1.4"/>
+  <text x="1010" y="77" text-anchor="middle" font-size="13.5" font-weight="700" fill="#A16207">泳道 3：本地 SQLite 与出站上报层</text>
+
+  <!-- ==================== 泳道 1 元素 ==================== -->
+  <!-- 初态 ● -->
+  <circle cx="220" cy="118" r="10" fill="#0F172A"/>
+
+  <!-- 菱形：接入模式选择 -->
+  <polygon points="220,152 280,180 220,208 160,180" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.8"/>
+  <text x="220" y="184" text-anchor="middle" font-size="11.5" font-weight="700" fill="#854D0E">接入模式?</text>
+
+  <!-- 在线模式动作 -->
+  <g transform="translate(52, 246)" filter="url(#shadow)">
+    <rect x="0" y="0" width="336" height="72" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.7"/>
+    <text x="168" y="21" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1D4ED8">在线模式（主路径 · IMAP over TLS）</text>
+    <text x="168" y="40" text-anchor="middle" font-size="11.2" fill="#334155">163 登录后先发 ID；IDLE 推送 / 15~30s 轮询</text>
+    <text x="168" y="58" text-anchor="middle" font-size="11.2" fill="#334155">垃圾箱 60s 轮询；EXAMINE 只读不改已读状态</text>
+  </g>
+
+  <!-- 大小与结构预检 -->
+  <g transform="translate(52, 348)" filter="url(#shadow)">
+    <rect x="0" y="0" width="336" height="68" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.7"/>
+    <text x="168" y="21" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F172A">大小与结构预检（25MB 限额）</text>
+    <text x="168" y="40" text-anchor="middle" font-size="11.2" fill="#334155">≤ 25MB 拉 BODY.PEEK[]；&gt; 25MB 仅拉头与正文</text>
+    <text x="168" y="57" text-anchor="middle" font-size="11.2" fill="#64748B">超大附件本地标 SKIPPED_OVERSIZE（不上报）</text>
+  </g>
+
+  <!-- 离线模式动作 -->
+  <g transform="translate(64, 466)" filter="url(#shadow)">
+    <rect x="0" y="0" width="324" height="68" rx="14" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.7"/>
+    <text x="162" y="21" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F766E">离线模式（单测 / 断网兜底）</text>
+    <text x="162" y="40" text-anchor="middle" font-size="11.2" fill="#334155">CLI 导入单封或目录 .eml（可选 .mbox）</text>
+    <text x="162" y="57" text-anchor="middle" font-size="11.2" fill="#64748B">ingest_source = eml_import；不改远程邮箱</text>
+  </g>
+
+  <!-- Merge 菱形（两路汇合） -->
+  <polygon points="220,572 252,594 220,616 188,594" fill="#FFFFFF" stroke="#334155" stroke-width="1.6"/>
+
+  <!-- 去重入队 -->
+  <g transform="translate(52, 650)" filter="url(#shadow)">
+    <rect x="0" y="0" width="336" height="74" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.7"/>
+    <text x="168" y="22" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1D4ED8">哈希去重与优先级入队（PENDING）</text>
+    <text x="168" y="42" text-anchor="middle" font-size="11.2" fill="#334155">local_mail_hash = sha256(raw_bytes)</text>
+    <text x="168" y="60" text-anchor="middle" font-size="11.2" fill="#334155">实时新信 priority=1 高于 补拉/离线 priority=2</text>
+  </g>
+
+  <!-- ==================== 泳道 2 元素 ==================== -->
+  <!-- Worker 池解析检测 -->
+  <g transform="translate(442, 148)" filter="url(#shadow)">
+    <rect x="0" y="0" width="336" height="84" rx="14" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.8"/>
+    <text x="168" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F766E">有界 Worker 池（默认 2，上限 4）</text>
+    <text x="168" y="43" text-anchor="middle" font-size="11.2" fill="#334155">内存静态解析 MIME / 链接 / 附件魔数</text>
+    <text x="168" y="61" text-anchor="middle" font-size="11.2" fill="#334155">执行 5 维 21 条白盒检测（硬超时 10s）</text>
+    <text x="168" y="76" text-anchor="middle" font-size="10.8" fill="#64748B">扫描完成立即释放邮件正文内存</text>
+  </g>
+
+  <!-- 菱形：解析是否成功 -->
+  <polygon points="610,272 674,300 610,328 546,300" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.8"/>
+  <text x="610" y="304" text-anchor="middle" font-size="11.5" font-weight="700" fill="#854D0E">解析正常?</text>
+
+  <!-- 解析失败隔离 -->
+  <g transform="translate(442, 366)" filter="url(#shadow)">
+    <rect x="0" y="0" width="166" height="62" rx="14" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
+    <text x="83" y="24" text-anchor="middle" font-size="12" font-weight="700" fill="#B45309">标记 FAILED</text>
+    <text x="83" y="42" text-anchor="middle" font-size="10.8" fill="#78350F">fail_stage = PARSE</text>
+    <text x="83" y="56" text-anchor="middle" font-size="10.5" fill="#78350F">隔离，不阻塞后续</text>
+  </g>
+
+  <!-- 写 SCANNED -->
+  <g transform="translate(624, 366)" filter="url(#shadow)">
+    <rect x="0" y="0" width="166" height="62" rx="14" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.7"/>
+    <text x="83" y="23" text-anchor="middle" font-size="12" font-weight="700" fill="#0F766E">置 SCANNED</text>
+    <text x="83" y="41" text-anchor="middle" font-size="10.8" fill="#334155">生成 local_case_id</text>
+    <text x="83" y="55" text-anchor="middle" font-size="10.8" fill="#334155">记录本地定位映射</text>
+  </g>
+
+  <!-- 菱形：风险等级 -->
+  <polygon points="610,468 674,498 610,528 546,498" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.8"/>
+  <text x="610" y="502" text-anchor="middle" font-size="11.5" font-weight="700" fill="#854D0E">风险等级?</text>
+
+  <!-- 本机提醒 + 高危隔离 -->
+  <g transform="translate(442, 578)" filter="url(#shadow)">
+    <rect x="0" y="0" width="336" height="76" rx="14" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.7"/>
+    <text x="168" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#B91C1C">本机桌面通知与高危防护隔离</text>
+    <text x="168" y="43" text-anchor="middle" font-size="11.2" fill="#334155">弹出非抢焦点桌面提醒（附 local_case_id）</text>
+    <text x="168" y="61" text-anchor="middle" font-size="11.2" fill="#7F1D1D">在线且防护模式：仅 HIGH 移入隔离夹</text>
+  </g>
+
+  <!-- 组装脱敏告警 -->
+  <g transform="translate(442, 694)" filter="url(#shadow)">
+    <rect x="0" y="0" width="336" height="62" rx="14" fill="#FFFFFF" stroke="#334155" stroke-width="1.7"/>
+    <text x="168" y="24" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F172A">组装 DesensitizedMailAlertV1 载荷</text>
+    <text x="168" y="44" text-anchor="middle" font-size="11.2" fill="#475569">剥离正文 / 主题 / 明文邮箱 / 原附件与原文件名</text>
+  </g>
+
+  <!-- ==================== 泳道 3 元素 ==================== -->
+  <!-- LOW 路径 -->
+  <g transform="translate(842, 462)" filter="url(#shadow)">
+    <rect x="0" y="0" width="336" height="72" rx="14" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.7"/>
+    <text x="168" y="22" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F766E">LOW：累计本地当日计数</text>
+    <text x="168" y="41" text-anchor="middle" font-size="11.2" fill="#334155">原子 low += 1，标记 counted=true</text>
+    <text x="168" y="59" text-anchor="middle" font-size="11.2" fill="#0F766E">按天定时 POST /stats/daily（零域名）</text>
+  </g>
+
+  <!-- Egress Guard 菱形 -->
+  <polygon points="1010,582 1094,616 1010,650 926,616" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.8"/>
+  <text x="1010" y="613" text-anchor="middle" font-size="11.5" font-weight="700" fill="#854D0E">Egress Guard</text>
+  <text x="1010" y="628" text-anchor="middle" font-size="10.5" fill="#854D0E">三层安检通过?</text>
+
+  <!-- BLOCKED -->
+  <g transform="translate(838, 692)" filter="url(#shadow)">
+    <rect x="0" y="0" width="156" height="62" rx="14" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.7"/>
+    <text x="78" y="24" text-anchor="middle" font-size="12" font-weight="700" fill="#B91C1C">BLOCKED</text>
+    <text x="78" y="42" text-anchor="middle" font-size="10.8" fill="#7F1D1D">禁发包 / 禁重试</text>
+    <text x="78" y="56" text-anchor="middle" font-size="10.5" fill="#7F1D1D">仅记本地原因</text>
+  </g>
+
+  <!-- QUEUED -> REPORTED -->
+  <g transform="translate(1018, 692)" filter="url(#shadow)">
+    <rect x="0" y="0" width="172" height="62" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.7"/>
+    <text x="86" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#1D4ED8">QUEUED → REPORTED</text>
+    <text x="86" y="40" text-anchor="middle" font-size="10.8" fill="#334155">POST /api/v1/alerts</text>
+    <text x="86" y="55" text-anchor="middle" font-size="10.5" fill="#475569">断网暂存 · 幂等补报</text>
+  </g>
+
+  <!-- 终态 ◉ -->
+  <g transform="translate(1010, 810)">
+    <circle cx="0" cy="0" r="13" fill="#FFFFFF" stroke="#0F172A" stroke-width="2"/>
+    <circle cx="0" cy="0" r="8" fill="#0F172A"/>
+  </g>
+
+  <!-- ==================== 活动连线 ==================== -->
+  <g fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#p-arrow)">
+    <!-- 泳道 1 内部 -->
+    <line x1="220" y1="128" x2="220" y2="148"/>
+    <!-- 在线分支 -->
+    <line x1="220" y1="208" x2="220" y2="242"/>
+    <line x1="220" y1="318" x2="220" y2="344"/>
+    <!-- 预检完成后沿左侧干净通道绕过离线框再汇入 Merge 菱形 -->
+    <polyline points="220,416 220,434 44,434 44,594 184,594"/>
+    <!-- 离线分支（绕右侧清晰走线） -->
+    <polyline points="280,180 398,180 398,448 220,448 220,462"/>
+    <line x1="220" y1="534" x2="220" y2="568"/>
+    <!-- Merge -> 去重入队 -->
+    <line x1="220" y1="616" x2="220" y2="646"/>
+
+    <!-- 跨泳道 1 -> 2（从 PENDING 向上进入 Worker 池） -->
+    <polyline points="388,687 424,687 424,190 438,190"/>
+
+    <!-- 泳道 2 内部 -->
+    <line x1="610" y1="232" x2="610" y2="268"/>
+    <polyline points="546,300 525,300 525,362"/>
+    <polyline points="674,300 707,300 707,362"/>
+    <polyline points="707,428 707,448 610,448 610,464"/>
+    <line x1="610" y1="528" x2="610" y2="574"/>
+    <line x1="610" y1="654" x2="610" y2="690"/>
+
+    <!-- 跨泳道 2 -> 3：LOW -->
+    <line x1="674" y1="498" x2="838" y2="498"/>
+    <!-- 跨泳道 2 -> 3：组装完成 -> 从顶部进入 Egress Guard 菱形（与左右出线彻底分离） -->
+    <polyline points="778,725 824,725 824,562 1010,562 1010,578"/>
+
+    <!-- 泳道 3 内部 -->
+    <polyline points="926,616 916,616 916,688" stroke="#DC2626" marker-end="url(#p-arrow-red)"/>
+    <polyline points="1094,616 1104,616 1104,688"/>
+    <!-- 汇聚到终态 -->
+    <polyline points="1178,498 1198,498 1198,810 1026,810"/>
+    <polyline points="916,754 916,810 994,810" stroke="#DC2626" marker-end="url(#p-arrow-red)"/>
+    <polyline points="1104,754 1104,810 1026,810"/>
+  </g>
+
+  <!-- 分支守卫标签 -->
+  <g font-size="11" font-weight="700">
+    <text x="150" y="232" fill="#1D4ED8">[在线 IMAP]</text>
+    <text x="336" y="172" fill="#0F766E">[离线 .eml]</text>
+    <text x="488" y="294" fill="#B45309">[异常/超时]</text>
+    <text x="720" y="294" fill="#0F766E">[正常]</text>
+    <text x="752" y="490" fill="#0F766E">[LOW 0~29]</text>
+    <text x="668" y="556" fill="#DC2626">[MEDIUM / HIGH]</text>
+    <text x="870" y="676" fill="#DC2626">[不通过]</text>
+    <text x="1136" y="676" fill="#1D4ED8">[通过]</text>
+  </g>
+</svg>

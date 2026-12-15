@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 760" width="1160" height="760" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <marker id="eg-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="eg-arrow-red" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 2 2 L 10 6 L 2 10" fill="none" stroke="#DC2626" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="1160" height="760" fill="#FFFFFF"/>
+  <text x="580" y="34" text-anchor="middle" font-size="18" font-weight="700" fill="#0F172A">Egress Guard 三层出站安检与服务端纵深防御 · UML 泳道活动图</text>
+
+  <!-- ==================== 2 条泳道 ==================== -->
+  <!-- 泳道 1：客户端 Egress Guard -->
+  <rect x="36" y="54" width="744" height="676" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4"/>
+  <rect x="36" y="54" width="744" height="36" fill="#F0FDFA" stroke="#94A3B8" stroke-width="1.4"/>
+  <text x="408" y="77" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0F766E">泳道 1：客户端本地 Egress Guard（Fail-Closed，出站前强制拦截）</text>
+
+  <!-- 泳道 2：服务端防线 -->
+  <rect x="780" y="54" width="344" height="676" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.4"/>
+  <rect x="780" y="54" width="344" height="36" fill="#EFF6FF" stroke="#94A3B8" stroke-width="1.4"/>
+  <text x="952" y="77" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1D4ED8">泳道 2：Web 管理平台服务端防线</text>
+
+  <!-- ==================== 泳道 1：三层关卡 ==================== -->
+  <!-- 初态 ● -->
+  <circle cx="290" cy="118" r="10" fill="#0F172A"/>
+
+  <!-- 动作：输入脱敏载荷 -->
+  <g transform="translate(115, 146)" filter="url(#shadow)">
+    <rect x="0" y="0" width="350" height="44" rx="14" fill="#FFFFFF" stroke="#334155" stroke-width="1.6"/>
+    <text x="175" y="27" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F172A">待上报 MEDIUM / HIGH 脱敏载荷（JSON）</text>
+  </g>
+
+  <!-- L1 动作 + 菱形 -->
+  <g transform="translate(65, 218)" filter="url(#shadow)">
+    <rect x="0" y="0" width="450" height="64" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.7"/>
+    <text x="225" y="21" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1D4ED8">第 1 层：JSON Schema 严格白名单（alert.schema.json）</text>
+    <text x="225" y="40" text-anchor="middle" font-size="11.2" fill="#334155">additionalProperties: false · 类型 / 长度 / 枚举 / 格式强约束</text>
+    <text x="225" y="56" text-anchor="middle" font-size="11" fill="#DC2626">拦截：DG-04(格式违规) · DG-05(多余字段 raw_body) · DG-06(超 120 字)</text>
+  </g>
+  <polygon points="290,302 332,322 290,342 248,322" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.7"/>
+  <text x="290" y="326" text-anchor="middle" font-size="11" font-weight="700" fill="#854D0E">L1?</text>
+
+  <!-- L2 动作 + 菱形 -->
+  <g transform="translate(65, 368)" filter="url(#shadow)">
+    <rect x="0" y="0" width="450" height="64" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.7"/>
+    <text x="225" y="21" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1D4ED8">第 2 层：证据摘要模板强校验</text>
+    <text x="225" y="40" text-anchor="middle" font-size="11.2" fill="#334155">summary 须由 rules.json 对应模板渲染，占位符仅限受控域名/扩展名/数值</text>
+    <text x="225" y="56" text-anchor="middle" font-size="11" fill="#DC2626">拦截：任意拼接邮件正文 / 主题原文 / 明文邮箱的伪造摘要</text>
+  </g>
+  <polygon points="290,452 332,472 290,492 248,472" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.7"/>
+  <text x="290" y="476" text-anchor="middle" font-size="11" font-weight="700" fill="#854D0E">L2?</text>
+
+  <!-- L3 动作 + 菱形 -->
+  <g transform="translate(65, 518)" filter="url(#shadow)">
+    <rect x="0" y="0" width="450" height="74" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.7"/>
+    <text x="225" y="21" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1D4ED8">第 3 层：序列化后隐私黑名单兜底扫描</text>
+    <text x="225" y="40" text-anchor="middle" font-size="11.2" fill="#334155">排除合法 64 位 hex 指纹后扫描：明文邮箱 · 连续中文≥30 · Base64≥64 · ?/token=</text>
+    <text x="225" y="58" text-anchor="middle" font-size="11" fill="#DC2626">拦截：DG-01(邮箱) · DG-02(30字正文) · DG-03(Base64) · DG-04(查询串)</text>
+  </g>
+  <polygon points="290,612 332,632 290,652 248,632" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.7"/>
+  <text x="290" y="636" text-anchor="middle" font-size="11" font-weight="700" fill="#854D0E">L3?</text>
+
+  <!-- 阻断节点：BLOCKED（泳道 1 右侧） -->
+  <g transform="translate(566, 424)" filter="url(#shadow)">
+    <rect x="0" y="0" width="192" height="96" rx="14" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+    <text x="96" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="#B91C1C">置为 BLOCKED</text>
+    <text x="96" y="45" text-anchor="middle" font-size="11.2" fill="#7F1D1D">严禁发送任何网络包</text>
+    <text x="96" y="64" text-anchor="middle" font-size="11.2" fill="#7F1D1D">严禁自动重试</text>
+    <text x="96" y="83" text-anchor="middle" font-size="11" fill="#991B1B">仅本地记录阻断层级与原因</text>
+  </g>
+  <!-- BLOCKED 终态 ◉ -->
+  <g transform="translate(662, 560)">
+    <circle cx="0" cy="0" r="13" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+    <circle cx="0" cy="0" r="8" fill="#DC2626"/>
+  </g>
+
+  <!-- 通过 -> 写 QUEUED -->
+  <g transform="translate(150, 672)" filter="url(#shadow)">
+    <rect x="0" y="0" width="280" height="42" rx="14" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.8"/>
+    <text x="140" y="26" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F766E">写本地 QUEUED → POST /api/v1/alerts</text>
+  </g>
+
+  <!-- ==================== 泳道 2：服务端二次校验防线 ==================== -->
+  <g transform="translate(814, 240)" filter="url(#shadow)">
+    <rect x="0" y="0" width="276" height="72" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8"/>
+    <text x="138" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1D4ED8">第 4 道防线：服务端二次校验</text>
+    <text x="138" y="43" text-anchor="middle" font-size="11.2" fill="#334155">验证 Agent Token 与 client_id 一致性</text>
+    <text x="138" y="60" text-anchor="middle" font-size="11.2" fill="#334155">FastAPI / Schema 严格二次校验</text>
+  </g>
+
+  <polygon points="952,350 1004,378 952,406 900,378" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.8"/>
+  <text x="952" y="382" text-anchor="middle" font-size="11.5" font-weight="700" fill="#854D0E">合规?</text>
+
+  <!-- 拒收 422 -->
+  <g transform="translate(822, 448)" filter="url(#shadow)">
+    <rect x="0" y="0" width="260" height="54" rx="14" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.7"/>
+    <text x="130" y="22" text-anchor="middle" font-size="12.5" font-weight="700" fill="#B91C1C">拒绝入库（HTTP 422）</text>
+    <text x="130" y="41" text-anchor="middle" font-size="11" fill="#7F1D1D">返回 {"detail": "..."}，保护服务端零污染</text>
+  </g>
+
+  <!-- 幂等入库 -->
+  <g transform="translate(822, 548)" filter="url(#shadow)">
+    <rect x="0" y="0" width="260" height="66" rx="14" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.8"/>
+    <text x="130" y="23" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F766E">幂等落库（HTTP 201 / 200）</text>
+    <text x="130" y="42" text-anchor="middle" font-size="11.2" fill="#334155">按 Token 归属 user_id，客户端置 REPORTED</text>
+    <text x="130" y="58" text-anchor="middle" font-size="11" fill="#0F766E">服务端数据红线零突破</text>
+  </g>
+
+  <!-- 服务端终态 ◉ -->
+  <g transform="translate(952, 668)">
+    <circle cx="0" cy="0" r="13" fill="#FFFFFF" stroke="#0F172A" stroke-width="2"/>
+    <circle cx="0" cy="0" r="8" fill="#0F172A"/>
+  </g>
+
+  <!-- ==================== 活动流箭头 ==================== -->
+  <g fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#eg-arrow)">
+    <line x1="290" y1="128" x2="290" y2="142"/>
+    <line x1="290" y1="190" x2="290" y2="214"/>
+    <line x1="290" y1="282" x2="290" y2="298"/>
+    <line x1="290" y1="342" x2="290" y2="364"/>
+    <line x1="290" y1="432" x2="290" y2="448"/>
+    <line x1="290" y1="492" x2="290" y2="514"/>
+    <line x1="290" y1="592" x2="290" y2="608"/>
+    <line x1="290" y1="652" x2="290" y2="668"/>
+
+    <!-- L1/L2/L3 失败 -> BLOCKED -->
+    <polyline points="332,322 662,322 662,420" stroke="#DC2626" marker-end="url(#eg-arrow-red)"/>
+    <line x1="332" y1="472" x2="562" y2="472" stroke="#DC2626" marker-end="url(#eg-arrow-red)"/>
+    <polyline points="332,632 544,632 544,496 562,496" stroke="#DC2626" marker-end="url(#eg-arrow-red)"/>
+    <line x1="662" y1="520" x2="662" y2="544" stroke="#DC2626" marker-end="url(#eg-arrow-red)"/>
+
+    <!-- 跨泳道：QUEUED -> 服务端二次校验 -->
+    <polyline points="430,693 796,693 796,276 810,276"/>
+
+    <!-- 泳道 2 内部 -->
+    <line x1="952" y1="312" x2="952" y2="346"/>
+    <!-- 不合规 -> 422 -->
+    <line x1="952" y1="406" x2="952" y2="444" stroke="#DC2626" marker-end="url(#eg-arrow-red)"/>
+    <!-- 合规 -> 落库（从右侧绕过 422 框） -->
+    <polyline points="1004,378 1104,378 1104,581 1086,581"/>
+    <!-- 落库 -> 终态 -->
+    <line x1="952" y1="614" x2="952" y2="652"/>
+    <!-- 422 -> 终态（走左侧绕到终态） -->
+    <polyline points="822,475 802,475 802,668 936,668" stroke="#DC2626" marker-end="url(#eg-arrow-red)"/>
+  </g>
+
+  <!-- 守卫标签 -->
+  <g font-size="11" font-weight="700">
+    <text x="304" y="357" fill="#0F766E">[通过]</text>
+    <text x="304" y="507" fill="#0F766E">[通过]</text>
+    <text x="304" y="665" fill="#0F766E">[全通过]</text>
+
+    <text x="488" y="315" fill="#DC2626">[L1 不通过]</text>
+    <text x="450" y="465" fill="#DC2626">[L2 不通过]</text>
+    <text x="450" y="625" fill="#DC2626">[L3 不通过]</text>
+
+    <text x="962" y="432" fill="#DC2626">[不合规]</text>
+    <text x="1062" y="370" fill="#0F766E">[合规]</text>
+  </g>
+</svg>
