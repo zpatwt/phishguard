@@ -141,7 +141,7 @@
       "dimension": "lookalike_domain",
       "weight": 40,
       "floor": null,
-      "condition": "发件域含 xn-- 标签，解码为 Unicode 并做 norm_sld 后，与任一保护域 SLD 完全相等或编辑距离不超过 1",
+      "condition": "发件域含 xn-- 标签，IDNA 解码为 Unicode 后执行含 Unicode TR39 同形字骨架折叠的 norm_sld，与任一保护域 SLD 完全相等或编辑距离不超过 1",
       "exceptions": [
         "解码后与保护域无近似时不命中",
         "合法纯英文域不适用本规则"

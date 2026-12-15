@@ -1,6 +1,6 @@
 # 客户端本地 SQLite 状态机（4+2 冻结契约）
 
-> 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v3.1 §3.4。
+> 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v3.2 §3.4。
 
 ## 1. 存储与去重
 
@@ -46,5 +46,5 @@
 | --- | --- | --- |
 | 接入方式 | IMAP over TLS（真实邮箱 / Dovecot 沙箱） | 本地 `.eml` / 目录 / 可选 `.mbox` 导入 |
 | 去重与定位 | 内容哈希 + `(account, UIDVALIDITY, UID)` | 内容哈希 + 文件路径 |
-| 防护模式隔离 | 支持：`HIGH` 邮件移入 `PhishGuard-Quarantine`（先 `CREATE`，优先 `UID MOVE`，降级 `UID COPY` + `STORE \Deleted` + `UID EXPUNGE`） | 不支持，不修改邮箱 |
+| 防护模式隔离 | 支持：`HIGH` 邮件移入 `PhishGuard-Quarantine`（先 `CREATE`，优先 `UID MOVE`，降级 `UID COPY` + `STORE \Deleted` + `UID EXPUNGE`），并依据 `COPYUID`（降级按 `Message-ID` 回查）原子更新本地定位映射 `(folder, uid)` | 不支持，不修改邮箱 |
 | `ingest_source` | `imap_idle` 或 `imap_poll` | `eml_import` |

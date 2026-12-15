@@ -1,13 +1,13 @@
 # 核心 API 契约（v1.0 冻结）
 
-> 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v3.1 §6，与 `schemas/*.schema.json`、`rules.json` 配套使用。
-> 本文件定义 9 组接口（共 14 个路径），客户端、服务端、Web 前端一律以此为准。
+> 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v3.2 §6，与 `schemas/*.schema.json`、`rules.json` 配套使用。
+> 本文件定义 9 组接口（共 16 个路径），客户端、服务端、Web 前端一律以此为准。
 
 ## 0. 通用约定
 
 | 项 | 约定 |
 | --- | --- |
-| Web 鉴权 | `Authorization: Bearer <JWT>`（HS256，`exp - iat = 7200s`；claims：`sub` / `uid` / `role` / `iat` / `exp`） |
+| Web 鉴权 | `Authorization: Bearer <JWT>`（HS256，`exp - iat = 7200s`；claims：`sub` / `uid` / `role` / `iat` / `exp`；每次请求须同步核验数据库 `user.is_active == true`，账号停用立即失效） |
 | Agent 鉴权 | `X-Agent-Token: <明文>`（兼容 `Authorization: Bearer <明文>`）；服务端仅存 `sha256(明文)`；`client_id` 必须与 Token 绑定一致 |
 | 传输 | 生产环境强制 HTTPS；本地演示允许 `http://127.0.0.1` |
 | 角色枚举 | `employee`（员工）/ `admin`（安全管理员）/ `auditor`（审计员） |
@@ -18,7 +18,7 @@
 | 告警幂等 | `(client_id, idempotency_key)` 唯一；重复或并发补报返回已有记录，不重复入库 |
 | 每日计数幂等 | 按 `(client_id, date)` 唯一，重复上报覆盖更新 |
 | 规则条件请求 | `ETag: "<version>"`；`If-None-Match` 支持带/不带引号及 `W/` 前缀；命中返回 `304` 且 body 为空 |
-| 错误响应 | `{"detail": "..."}`；参数校验失败 `422`，未认证 `401`，越权 `403`，不存在或无权查看 `404`，冲突 `409` |
+| 错误响应 | `{"detail": "..."}`；参数校验失败 `422`，未认证 `401`，越权 `403`，不存在或无权查看 `404`，冲突 `409`，登录限流 `429` |
 | 规则包摘要 `sha256` | 对 `{"rules": rules, "blacklists": blacklists}` 做规范化 JSON（UTF-8、`sort_keys=True`、`separators=(",", ":")`、`ensure_ascii=False`）后计算 SHA256 小写十六进制 |
 
 ## 1. 接口总览（9 组）
@@ -31,7 +31,7 @@
 | 4 | 每日计数上报 | POST | `/api/v1/stats/daily` | Agent Token |
 | 5 | 规则热同步 | GET | `/api/v1/rules/latest` | Agent Token |
 | 6 | 告警检索与处置 | GET / PATCH | `/api/v1/alerts`、`/api/v1/alerts/{id}`、`/api/v1/alerts/{id}/verdict` | Web JWT：员工（仅本人）/ 管理员（全组织）/ 审计员（只读） |
-| 7 | 规则与黑白名单管理 | GET / PUT | `/api/v1/rules` | Web JWT：管理员读写 / 审计员只读 / 员工 403 |
+| 7 | 规则与黑白名单管理 | GET / PUT / POST | `/api/v1/rules`、`/api/v1/rules/history`、`/api/v1/rules/rollback` | Web JWT：管理员读写与回滚 / 审计员只读 / 员工 403 |
 | 8 | 风险态势看板 | GET | `/api/v1/stats/overview` | Web JWT：全角色（按数据范围） |
 | 9 | 审计 | GET / POST | `/api/v1/audit/logs`、`/api/v1/audit/anchor`、`/api/v1/audit/verify` | Web JWT：仅审计员（管理员/员工 403） |
 
@@ -52,7 +52,7 @@
   "user": {"id": 1, "username": "alice", "display_name": "Alice", "role": "employee"}
 }
 ```
-- 失败：凭据错误 `401`；账号停用 `403`。
+- 失败：凭据错误 `401`；账号停用 `403`；同 IP/账号短时高频失败触发防爆破限流返回 `429`。
 
 ### 2.2 `GET /api/v1/tokens` / `POST /api/v1/tokens` / `DELETE /api/v1/tokens/{id}`
 
@@ -139,17 +139,19 @@
   - `blocklist` 省略 `blacklist_type/value` 时，默认取该告警的 `sender_domain` 与全部附件 `sha256` 写入黑名单，自动发布新的规则版本（版本号补丁位自增），并将该告警 `verdict_status` 置为 `confirmed_malicious`（与审计日志处于同一事务）；
   - 响应：`{"id": 1, "verdict_status": "confirmed_malicious", "action": "confirm_malicious", "published_rule_version": null}`；执行 `blocklist` 时 `published_rule_version` 为新版本号。
 
-### 2.7 `GET /api/v1/rules` / `PUT /api/v1/rules`
+### 2.7 `GET /api/v1/rules` / `PUT /api/v1/rules` / `GET /api/v1/rules/history` / `POST /api/v1/rules/rollback`
 
-- 鉴权：Web JWT；`admin` 读写，`auditor` 只读，`employee` `403`。
-- `GET`：返回规则包（含 `sha256`）。
-- `PUT` 请求（仅 `admin`）：
+- 鉴权：Web JWT；`admin` 读写与回滚，`auditor` 只读（`GET /rules` 与 `GET /rules/history`），`employee` 一律 `403`。
+- `GET /api/v1/rules`：返回当前生效规则包（含 `sha256`）。
+- `PUT /api/v1/rules` 请求（仅 `admin`）：
 ```json
 {"rules": [<规则项>], "blacklists": {"protected_domains": [], "sender_domains": [], "attachment_sha256": []}, "change_note": "str|null"}
 ```
   - 每条规则必须含 `id`；`rules` 与 `blacklists` 必须通过 `schemas/rules_package.schema.json` 校验；
-  - 版本号补丁位自增（`vX.Y.Z` → `vX.Y.(Z+1)`），重新计算 `sha256`，返回更新后的规则包；
-  - 规则发布必须与审计日志写入处于同一事务。
+  - 版本号补丁位自增（`vX.Y.Z` → `vX.Y.(Z+1)`），重新计算 `sha256`，保留历史快照并返回更新后的规则包；
+  - 规则发布必须与审计日志写入处于同一强串行化事务。
+- `GET /api/v1/rules/history`：分页返回历史规则版本列表 `{items: [{version, sha256, change_note, updated_at, actor}], total, limit, offset}`。
+- `POST /api/v1/rules/rollback`（仅 `admin`）：请求 `{"target_version": "v1.0.0", "change_note": "回滚说明"}`；将目标历史快照内容作为新递增版本发布（保持 `ETag` 单调向前，确保终端 60 秒热同步生效），与审计日志（`action="rule.rollback"`）同事务提交，目标版本不存在返回 `404`。
 
 ### 2.8 `GET /api/v1/stats/overview`
 
@@ -182,4 +184,4 @@
 ```json
 {"valid": true, "checked_entries": 10, "first_invalid_seq": null, "reason": null, "anchor_match": true}
 ```
-- 哈希链：`entry_hash = sha256(canonical_json(seq_id, ts, actor, actor_role, action, target, detail, prev_hash))`，首条 `prev_hash` 为 64 个 `"0"`；可检出内容篡改、中间删行、锚点失配、整链重算或尾截断。
+- 哈希链：`entry_hash = sha256(canonical_json(seq_id, ts, actor, actor_role, action, target, detail, prev_hash))`，首条 `prev_hash` 为 64 个 `"0"`；可检出内容篡改、中间删行、锚点失配、整链重算或尾截断。**并发硬约束**：所有审计写入事务须使用 SQLite `BEGIN IMMEDIATE` 排他写锁强串行化，杜绝并发分叉。
