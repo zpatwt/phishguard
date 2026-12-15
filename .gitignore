@@ -1,0 +1,25 @@
+.alma-snapshots
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node / Web
+node_modules/
+dist/
+build/
+
+# Local data / secrets
+*.db
+*.sqlite
+*.sqlite3
+.DS_Store
+.env
+
+# Local tools
+.cindy-worktrees/
