@@ -23,3 +23,6 @@ build/
 
 # Local tools
 .cindy-worktrees/
+
+# Generated evaluation samples (rebuild with sandbox-eval/generate_dataset.py)
+sandbox-eval/dataset/**/*.eml

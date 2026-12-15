@@ -201,6 +201,13 @@ def run_all():
     rules_pkg = validate_rules()
     validate_alert_example(rules_pkg)
     validate_stats_example()
+    # 双库 DDL 与 OpenAPI 结构校验（独立脚本，按文件路径加载）
+    import importlib.util
+    for name in ("validate_ddl.py", "validate_openapi.py"):
+        spec = importlib.util.spec_from_file_location(name.replace(".py", ""), Path(__file__).with_name(name))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.run_all()
     return True
 
 

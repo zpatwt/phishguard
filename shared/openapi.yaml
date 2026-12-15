@@ -1,0 +1,1173 @@
+openapi: 3.1.0
+info:
+  title: PhishGuard 核心 API
+  version: 1.0.0
+  description: |
+    PhishGuard 平台对外接口的 OpenAPI 3.1 描述，与 `shared/api-contract.md`（v1.0 冻结）及
+    `shared/schemas/*.schema.json` 保持一致。共 9 组接口、15 个路径、18 个操作。
+    所有错误响应遵循 `{"detail": "..."}`；时间统一 ISO-8601 带时区；分页统一 `limit/offset`。
+    客户端出站只允许上报脱敏字段，严禁携带邮件正文、主题原文/哈希、真实明文邮箱、原始附件及原文件名。
+servers:
+  - url: http://127.0.0.1:8000
+    description: 本地演示环境
+security: []
+tags:
+  - name: auth
+    description: 登录认证
+  - name: tokens
+    description: Agent Token 与设备绑定
+  - name: alerts
+    description: 脱敏告警接入、检索与处置
+  - name: stats
+    description: 每日计数与风险看板
+  - name: rules
+    description: 规则包热同步与版本管理
+  - name: audit
+    description: 防篡改审计日志与锚点校验
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: 用户名密码登录，签发 Web JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 账号已停用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          description: 同 IP 或同账号短时高频失败触发防爆破限流
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/tokens:
+    get:
+      tags: [tokens]
+      operationId: listTokens
+      summary: 查询设备 Token 列表（不含明文）
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: user_id
+          in: query
+          description: 仅 admin 生效；employee 仅可查看本人设备
+          schema:
+            type: integer
+        - name: include_revoked
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: 设备列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [tokens]
+      operationId: createToken
+      summary: 签发 Agent Token（服务端自动生成全局唯一 client_id）
+      description: |
+        普通场景无需传 `client_id`，由服务端自动生成 `pg-dev-` 加至少 8 位小写十六进制随机串并返回；
+        仅自动化测试允许手工指定，重复返回 `409`。明文 Token 仅在创建响应中返回一次，服务端只存 SHA-256。
+        签发动作写入审计日志 `token.create`。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenCreateRequest'
+      responses:
+        '201':
+          description: 创建成功（token 明文仅本次返回）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenCreateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/tokens/{id}:
+    delete:
+      tags: [tokens]
+      operationId: revokeToken
+      summary: 单端吊销设备 Token（立即生效）
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 吊销成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRevokeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/alerts:
+    post:
+      tags: [alerts]
+      operationId: submitAlert
+      summary: 逐封上报脱敏告警（Agent Token）
+      description: |
+        请求体严格符合 `schemas/alert.schema.json`（`additionalProperties: false`），违规返回 `422`。
+        按 `(client_id, idempotency_key)` 幂等：首次 `201`（deduplicated=false），重复或并发 `200`（deduplicated=true）。
+        告警归属 `user_id` 强制取自 Agent Token 绑定；`client_id` 必须与 Token 绑定一致。写入后异步触发 P1 战役聚类与规则效能关联。
+      security:
+        - agentToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas/alert.schema.json'
+      responses:
+        '201':
+          description: 首次入库
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertSubmitResponse'
+        '200':
+          description: 幂等命中（重复或并发补报）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertSubmitResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags: [alerts]
+      operationId: listAlerts
+      summary: 告警检索与证据链列表（按角色范围）
+      description: 员工仅可见本人告警；管理员与审计员可见全组织。`include=retro_tagged` 或 `retro_tagged=true` 可按 P1-02 回溯标记过滤。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: risk_level
+          in: query
+          schema:
+            type: string
+            enum: [MEDIUM, HIGH]
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, appealed, confirmed_malicious, false_positive]
+        - name: sender_domain
+          in: query
+          schema:
+            type: string
+        - name: start
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: end
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: retro_tagged
+          in: query
+          description: P1-02 扩展：仅返回带回溯黑名单标记的告警
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: 告警分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/alerts/{id}:
+    get:
+      tags: [alerts]
+      operationId: getAlert
+      summary: 查看单条告警与脱敏证据链
+      description: 员工访问非本人告警返回 404（隐藏存在性）。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 告警详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/alerts/{id}/verdict:
+    patch:
+      tags: [alerts]
+      operationId: patchAlertVerdict
+      summary: 告警申诉与处置（状态机）
+      description: |
+        - employee：仅可对本人 `pending` 告警执行 `appeal`；重复申诉或非 pending 状态返回 `409`；
+        - admin：可执行 `confirm_malicious` / `false_positive` / `blocklist`；
+        - blocklist 省略指标时默认提取该告警 `sender_domain` 与全部附件 `sha256` 写入黑名单、发布新规则版本
+          （补丁位 +1）、告警置 `confirmed_malicious`，并对历史待处置告警执行 P1-02 回溯标记，全程与审计日志同事务；
+        - auditor：一律 `403`。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerdictRequest'
+      responses:
+        '200':
+          description: 处置结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerdictResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/stats/daily:
+    post:
+      tags: [stats]
+      operationId: submitDailyStats
+      summary: 按天幂等覆盖上报扫描计数（Agent Token，严禁域名）
+      description: 请求体严格符合 `schemas/stats_daily.schema.json`，应用层额外校验 `scanned_total == low + medium + high`。
+      security:
+        - agentToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas/stats_daily.schema.json'
+      responses:
+        '200':
+          description: 覆盖更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyStatsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/stats/overview:
+    get:
+      tags: [stats]
+      operationId: getStatsOverview
+      summary: 风险态势看板（按角色返回本人或全组织范围）
+      description: |
+        `employee` 返回 `scope="self"`，`admin`/`auditor` 返回 `scope="org"`。
+        P1-01 扩展：`include=campaigns` 且范围为本组织时，响应附加 `campaigns` 战役列表（员工视角仅返回与本人相关的战役且不暴露其他受害者身份）。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: include
+          in: query
+          description: P1 扩展：`campaigns` 附加跨端同源战役视图
+          schema:
+            type: string
+            enum: [campaigns]
+      responses:
+        '200':
+          description: 看板指标
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/rules/latest:
+    get:
+      tags: [rules]
+      operationId: getLatestRules
+      summary: 客户端条件拉取规则包（Agent Token）
+      security:
+        - agentToken: []
+      parameters:
+        - name: If-None-Match
+          in: header
+          description: 当前规则版本，如 `"v1.0.0"`（兼容引号与 W/ 前缀）
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 规则包（含规范化 JSON 的 sha256）
+          headers:
+            ETag:
+              schema:
+                type: string
+              description: '"<version>"'
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/rules_package.schema.json'
+        '304':
+          description: 规则未变化，响应体为空
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/rules:
+    get:
+      tags: [rules]
+      operationId: getRules
+      summary: 查看当前规则包（admin / auditor）
+      description: P1-03 扩展：`include=efficacy` 时附加每条规则的效能统计 `efficacy`。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: include
+          in: query
+          schema:
+            type: string
+            enum: [efficacy]
+      responses:
+        '200':
+          description: 当前规则包
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulesPackageWithEfficacy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags: [rules]
+      operationId: putRules
+      summary: 发布规则与黑白名单新版本（仅 admin）
+      description: |
+        校验 `rules_package.schema.json`；版本号补丁位自增（vX.Y.Z → vX.Y.(Z+1)），重算规范化 JSON `sha256`；
+        保留历史快照；与审计日志（rule.publish）及当前版本切换处于同一强串行化事务。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RulesPutRequest'
+      responses:
+        '200':
+          description: 更新后的规则包
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/rules_package.schema.json'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/rules/history:
+    get:
+      tags: [rules]
+      operationId: listRuleHistory
+      summary: 规则版本历史快照（admin / auditor）
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: 历史版本分页
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleHistoryList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/rules/rollback:
+    post:
+      tags: [rules]
+      operationId: rollbackRules
+      summary: 一键回滚规则（仅 admin，按新递增版本发布旧快照内容）
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleRollbackRequest'
+      responses:
+        '200':
+          description: 回滚后新发布的规则包（版本号继续递增）
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/rules_package.schema.json'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/audit/logs:
+    get:
+      tags: [audit]
+      operationId: listAuditLogs
+      summary: 审计日志分页查询（仅 auditor）
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: 审计日志分页
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/audit/anchor:
+    get:
+      tags: [audit]
+      operationId: getAuditAnchor
+      summary: 导出当前审计锚点（仅 auditor）
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 当前锚点 (seq_id, entry_hash)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditAnchor'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/audit/verify:
+    post:
+      tags: [audit]
+      operationId: verifyAuditChain
+      summary: 审计哈希链完整性校验（仅 auditor）
+      description: 请求体可选；携带历史锚点时可检出整链重算、锚点失配与尾部截断。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuditVerifyRequest'
+      responses:
+        '200':
+          description: 校验结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditVerifyResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Web 登录 JWT（HS256，7200s）；每次请求同步核验 users.is_active
+    agentToken:
+      type: apiKey
+      in: header
+      name: X-Agent-Token
+      description: "Agent Token 明文（兼容 Authorization: Bearer）；服务端仅存 sha256，且 client_id 必须与 Token 绑定一致"
+
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
+    Offset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+
+  responses:
+    Unauthorized:
+      description: 未认证或凭证失效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: 权限不足、账号停用或 client_id 与 Token 不匹配
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: 资源不存在，或员工访问归属他人的资源（隐藏存在性）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: 唯一性或业务状态冲突
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ValidationError:
+      description: 参数或契约 Schema 校验失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 64
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+
+    LoginResponse:
+      type: object
+      required: [access_token, token_type, expires_in, user]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          const: bearer
+        expires_in:
+          type: integer
+          const: 7200
+        user:
+          $ref: '#/components/schemas/UserBrief'
+
+    UserBrief:
+      type: object
+      required: [id, username, display_name, role]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        display_name:
+          type: string
+        role:
+          type: string
+          enum: [employee, admin, auditor]
+
+    TokenCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [label]
+      properties:
+        label:
+          type: [string, 'null']
+          maxLength: 60
+          description: 设备备注名（如「工位电脑」）
+        user_id:
+          type: integer
+          description: 仅 admin 可指定；employee 省略或填本人
+        client_id:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{3,64}$'
+          description: 仅自动化测试使用；省略时由服务端自动生成 pg-dev-<8位以上小写十六进制>
+
+    TokenCreateResponse:
+      type: object
+      required: [id, client_id, label, user_id, token, created_at]
+      properties:
+        id:
+          type: integer
+        client_id:
+          type: string
+          pattern: '^pg-dev-[0-9a-f]{8,}$'
+          example: pg-dev-7a3b9c12
+        label:
+          type: [string, 'null']
+        user_id:
+          type: integer
+        token:
+          type: string
+          description: 明文 Token，仅在创建响应中返回一次
+        created_at:
+          type: string
+          format: date-time
+
+    TokenItem:
+      type: object
+      required: [id, client_id, label, user_id, revoked, created_at]
+      properties:
+        id:
+          type: integer
+        client_id:
+          type: string
+        label:
+          type: [string, 'null']
+        user_id:
+          type: integer
+        revoked:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    TokenList:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TokenItem'
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    TokenRevokeResponse:
+      type: object
+      required: [id, revoked]
+      properties:
+        id:
+          type: integer
+        revoked:
+          type: boolean
+          const: true
+
+    AlertSubmitResponse:
+      type: object
+      required: [status, deduplicated, id, client_id, idempotency_key]
+      properties:
+        status:
+          type: string
+          const: REPORTED
+        deduplicated:
+          type: boolean
+        id:
+          type: integer
+        client_id:
+          type: string
+        idempotency_key:
+          type: string
+          pattern: '^sha256:[0-9a-f]{64}$'
+
+    AlertRecord:
+      allOf:
+        - $ref: './schemas/alert.schema.json'
+        - type: object
+          required: [id, user_id, verdict_status, created_at]
+          properties:
+            id:
+              type: integer
+            user_id:
+              type: integer
+            verdict_status:
+              type: string
+              enum: [pending, appealed, confirmed_malicious, false_positive]
+            verdict_reason:
+              type: [string, 'null']
+            verdict_at:
+              type: [string, 'null']
+            verdict_by:
+              type: [integer, 'null']
+            created_at:
+              type: string
+              format: date-time
+            retro_tags:
+              type: array
+              description: P1-02 扩展：命中的回溯黑名单标记
+              items:
+                $ref: '#/components/schemas/RetroTag'
+
+    RetroTag:
+      type: object
+      required: [blacklist_type, blacklist_value, rule_version, tagged_at]
+      properties:
+        blacklist_type:
+          type: string
+          enum: [sender_domain, attachment_sha256]
+        blacklist_value:
+          type: string
+        rule_version:
+          type: string
+        tagged_at:
+          type: string
+          format: date-time
+
+    AlertList:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertRecord'
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    VerdictRequest:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [appeal, confirm_malicious, false_positive, blocklist]
+        reason:
+          type: [string, 'null']
+          maxLength: 500
+        blacklist_type:
+          type: [string, 'null']
+          enum: [sender_domain, attachment_sha256, null]
+        blacklist_value:
+          type: [string, 'null']
+          description: 非空时必须符合类型：域名或 64 位小写十六进制
+
+    VerdictResponse:
+      type: object
+      required: [id, verdict_status, action, published_rule_version]
+      properties:
+        id:
+          type: integer
+        verdict_status:
+          type: string
+          enum: [pending, appealed, confirmed_malicious, false_positive]
+        action:
+          type: string
+          enum: [appeal, confirm_malicious, false_positive, blocklist]
+        published_rule_version:
+          type: [string, 'null']
+        retro_tagged_count:
+          type: integer
+          description: P1-02 扩展：本次拉黑回溯标记的历史告警数量
+
+    DailyStatsResponse:
+      type: object
+      required: [status, upserted, client_id, date]
+      properties:
+        status:
+          type: string
+          const: ok
+        upserted:
+          type: boolean
+        client_id:
+          type: string
+        date:
+          type: string
+          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+
+    StatsOverview:
+      type: object
+      required: [scope, scanned_total, alerts_total, high_risk_ratio, confirmed_malicious_rate,
+                 false_positive_rate, trend_7d, attack_dimension_distribution, generated_at]
+      properties:
+        scope:
+          type: string
+          enum: [self, org]
+        scanned_total:
+          type: integer
+        alerts_total:
+          type: integer
+        high_risk_ratio:
+          type: number
+        confirmed_malicious_rate:
+          type: number
+        false_positive_rate:
+          type: number
+        trend_7d:
+          type: array
+          items:
+            type: object
+            required: [date, scanned, alerts]
+            properties:
+              date:
+                type: string
+              scanned:
+                type: integer
+              alerts:
+                type: integer
+        attack_dimension_distribution:
+          type: array
+          items:
+            type: object
+            required: [dimension, count]
+            properties:
+              dimension:
+                type: string
+              count:
+                type: integer
+        generated_at:
+          type: string
+          format: date-time
+        campaigns:
+          type: array
+          description: P1-01 扩展：include=campaigns 时返回的战役列表
+          items:
+            $ref: '#/components/schemas/Campaign'
+
+    Campaign:
+      type: object
+      required: [id, signature, sender_domain, title, alert_count, affected_users, first_seen, last_seen]
+      properties:
+        id:
+          type: integer
+        signature:
+          type: string
+        sender_domain:
+          type: string
+        title:
+          type: string
+        attachment_sha256:
+          type: [string, 'null']
+        bait_tags:
+          type: array
+          items:
+            type: string
+        window_start:
+          type: string
+          format: date-time
+        window_end:
+          type: string
+          format: date-time
+        alert_count:
+          type: integer
+        affected_users:
+          type: integer
+        first_seen:
+          type: string
+          format: date-time
+        last_seen:
+          type: string
+          format: date-time
+
+    RulesPackageWithEfficacy:
+      type: object
+      required: [version, sha256, rules, blacklists, updated_at]
+      properties:
+        version:
+          type: string
+        sha256:
+          type: string
+        rules:
+          type: array
+          items:
+            type: object
+        blacklists:
+          type: object
+        updated_at:
+          type: string
+          format: date-time
+        change_note:
+          type: string
+        efficacy:
+          type: array
+          description: P1-03 扩展：include=efficacy 时的规则效能统计
+          items:
+            $ref: '#/components/schemas/RuleEfficacy'
+
+    RuleEfficacy:
+      type: object
+      required: [rule_id, hits, confirmed_malicious, false_positive, confirmed_malicious_rate, false_positive_rate]
+      properties:
+        rule_id:
+          type: string
+          pattern: '^R-[A-Z]+-[0-9]{3}$'
+        hits:
+          type: integer
+        confirmed_malicious:
+          type: integer
+        false_positive:
+          type: integer
+        confirmed_malicious_rate:
+          type: number
+        false_positive_rate:
+          type: number
+
+    RulesPutRequest:
+      type: object
+      additionalProperties: false
+      required: [rules, blacklists]
+      properties:
+        rules:
+          type: array
+          items:
+            type: object
+        blacklists:
+          type: object
+          additionalProperties: false
+          required: [protected_domains, sender_domains, attachment_sha256]
+          properties:
+            protected_domains:
+              type: array
+              items:
+                type: string
+            sender_domains:
+              type: array
+              items:
+                type: string
+            attachment_sha256:
+              type: array
+              items:
+                type: string
+        change_note:
+          type: [string, 'null']
+          maxLength: 300
+
+    RuleHistoryItem:
+      type: object
+      required: [version, sha256, change_note, updated_at, actor]
+      properties:
+        version:
+          type: string
+        sha256:
+          type: string
+        change_note:
+          type: [string, 'null']
+        updated_at:
+          type: string
+          format: date-time
+        actor:
+          type: string
+
+    RuleHistoryList:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleHistoryItem'
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    RuleRollbackRequest:
+      type: object
+      additionalProperties: false
+      required: [target_version]
+      properties:
+        target_version:
+          type: string
+          pattern: '^v[0-9]+\.[0-9]+\.[0-9]+$'
+        change_note:
+          type: [string, 'null']
+          maxLength: 300
+
+    AuditLogItem:
+      type: object
+      required: [seq_id, ts, actor, actor_role, action, target, detail, prev_hash, entry_hash]
+      properties:
+        seq_id:
+          type: integer
+        ts:
+          type: string
+          format: date-time
+        actor:
+          type: string
+        actor_role:
+          type: string
+          enum: [employee, admin, auditor, system]
+        action:
+          type: string
+        target:
+          type: string
+        detail:
+          type: string
+        prev_hash:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        entry_hash:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+
+    AuditLogList:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogItem'
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    AuditAnchor:
+      type: object
+      required: [seq_id, entry_hash, exported_at]
+      properties:
+        seq_id:
+          type: integer
+        entry_hash:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        exported_at:
+          type: string
+          format: date-time
+
+    AuditVerifyRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        seq_id:
+          type: integer
+          minimum: 0
+        entry_hash:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+
+    AuditVerifyResponse:
+      type: object
+      required: [valid, checked_entries, first_invalid_seq, reason, anchor_match]
+      properties:
+        valid:
+          type: boolean
+        checked_entries:
+          type: integer
+        first_invalid_seq:
+          type: [integer, 'null']
+        reason:
+          type: [string, 'null']
+        anchor_match:
+          type: [boolean, 'null']

@@ -1,0 +1,527 @@
+{
+  "schema_version": "1.0",
+  "rules_version": "v1.0.0",
+  "generated_at": "2026-12-15T17:19:57+08:00",
+  "notes": "由 sandbox-eval/generate_dataset.py 生成；预期规则与分数按 shared/rules.json v1.0.0 权重/底线计算；样本 .eml 不提交 Git。",
+  "counts": {
+    "malicious": 18,
+    "normal": 10,
+    "malformed": 2,
+    "total": 30
+  },
+  "samples": [
+    {
+      "id": "M-01",
+      "category": "malicious",
+      "file": "malicious/M-01-auth-impersonation.eml",
+      "bytes": 513,
+      "sha256": "0ad6f19c5c2f16f909cd31aa3b467fb1829e2191f6a18bca4ce1dabd28d8d3f1",
+      "expected": {
+        "rules": [
+          "R-AUTH-001",
+          "R-AUTH-004",
+          "R-AUTH-005"
+        ],
+        "sum_weights": 60,
+        "override_floor": 0,
+        "risk_score": 60,
+        "risk_level": "MEDIUM"
+      },
+      "notes": "显示名冒充财务总监 + 回复域外部 + Return-Path 缺失（60 分中危）"
+    },
+    {
+      "id": "M-02",
+      "category": "malicious",
+      "file": "malicious/M-02-auth-header-conflict.eml",
+      "bytes": 580,
+      "sha256": "8ba10e486c15dd03720328cbe9615564362d6a13b1b48af8a83a37afac1ecb7b",
+      "expected": {
+        "rules": [
+          "R-AUTH-002",
+          "R-AUTH-003"
+        ],
+        "sum_weights": 35,
+        "override_floor": 0,
+        "risk_score": 35,
+        "risk_level": "MEDIUM"
+      },
+      "notes": "顶部认证头 spf=fail 且两条认证结果头互相冲突（35 分中危）"
+    },
+    {
+      "id": "M-03",
+      "category": "malicious",
+      "file": "malicious/M-03-brand-display-reply.eml",
+      "bytes": 439,
+      "sha256": "429a4d2a96d87943f2c5f155f0b4006a5dd8494f6cef318567854127dc4571e8",
+      "expected": {
+        "rules": [
+          "R-AUTH-001",
+          "R-AUTH-004",
+          "R-AUTH-005"
+        ],
+        "sum_weights": 60,
+        "override_floor": 0,
+        "risk_score": 60,
+        "risk_level": "MEDIUM"
+      },
+      "notes": "显示名含保护域品牌词 + 回复域异域 + 退信地址缺失（60 分中危）"
+    },
+    {
+      "id": "M-04",
+      "category": "malicious",
+      "file": "malicious/M-04-lookalike-homoglyph.eml",
+      "bytes": 515,
+      "sha256": "627227a157c31270bbaca63870f0faa384c02224b0aec99c1ab81bbae0819631",
+      "expected": {
+        "rules": [
+          "R-DOM-001",
+          "R-BAIT-001"
+        ],
+        "sum_weights": 50,
+        "override_floor": 0,
+        "risk_score": 50,
+        "risk_level": "MEDIUM"
+      },
+      "notes": "同主体异后缀（0→o 归一化后相同）+ 诱饵词（50 分中危）"
+    },
+    {
+      "id": "M-05",
+      "category": "malicious",
+      "file": "malicious/M-05-lookalike-edit-distance.eml",
+      "bytes": 469,
+      "sha256": "fc2d552b41c6d58c4420a0684e2b3e7d3c02177798b73130f05426b61c63286c",
+      "expected": {
+        "rules": [
+          "R-DOM-002",
+          "R-BAIT-001"
+        ],
+        "sum_weights": 45,
+        "override_floor": 0,
+        "risk_score": 45,
+        "risk_level": "MEDIUM"
+      },
+      "notes": "编辑距离 1 仿冒域 + 诱饵词（45 分中危）"
+    },
+    {
+      "id": "M-06",
+      "category": "malicious",
+      "file": "malicious/M-06-punycode-homoglyph.eml",
+      "bytes": 532,
+      "sha256": "da14597ca2afacb19f753cd6e7444ed7bd5b1550ef3c497be781ded6f2c30c3c",
+      "expected": {
+        "rules": [
+          "R-DOM-003",
+          "R-BAIT-001"
+        ],
+        "sum_weights": 50,
+        "override_floor": 0,
+        "risk_score": 50,
+        "risk_level": "MEDIUM"
+      },
+      "notes": "Punycode 同形域（西里尔 о 折算后与保护域相同）+ 诱饵词（50 分中危）"
+    },
+    {
+      "id": "M-07",
+      "category": "malicious",
+      "file": "malicious/M-07-anchor-ip-url.eml",
+      "bytes": 835,
+      "sha256": "c04fc6aa0562fbcaa2c2ca63ddba389cae3ebac40a371683d04199f36a5614da",
+      "expected": {
+        "rules": [
+          "R-URL-001",
+          "R-URL-002"
+        ],
+        "sum_weights": 30,
+        "override_floor": 0,
+        "risk_score": 30,
+        "risk_level": "MEDIUM"
+      },
+      "notes": "锚文本域名错位 + IP 直连（30 分中危）"
+    },
+    {
+      "id": "M-08",
+      "category": "malicious",
+      "file": "malicious/M-08-shortlink-password.eml",
+      "bytes": 995,
+      "sha256": "67634d42cfc454ffed09f21d161e3b9100f0b6c2dde9dff952047ef06f3bb9e5",
+      "expected": {
+        "rules": [
+          "R-URL-003",
+          "R-URL-004"
+        ],
+        "sum_weights": 30,
+        "override_floor": 0,
+        "risk_score": 30,
+        "risk_level": "MEDIUM"
+      },
+      "notes": "已知短链 + HTML 密码输入框（30 分中危）"
+    },
+    {
+      "id": "M-09",
+      "category": "malicious",
+      "file": "malicious/M-09-image-link.eml",
+      "bytes": 830,
+      "sha256": "75c6e5a7bb16965540ec7df995a2bebf3e78029e4a075376667c858636e393f9",
+      "expected": {
+        "rules": [
+          "R-URL-005",
+          "R-BAIT-001"
+        ],
+        "sum_weights": 30,
+        "override_floor": 0,
+        "risk_score": 30,
+        "risk_level": "MEDIUM"
+      },
+      "notes": "纯图外链（可见文本 <20 字且 a 包裹 img）+ 诱饵词（30 分中危）"
+    },
+    {
+      "id": "M-10",
+      "category": "malicious",
+      "file": "malicious/M-10-double-extension.eml",
+      "bytes": 889,
+      "sha256": "0798589134db7920a59b336a5ba503f07fb13708fde11f75c95a970b528f0fe9",
+      "expected": {
+        "rules": [
+          "R-ATT-001"
+        ],
+        "sum_weights": 30,
+        "override_floor": 0,
+        "risk_score": 30,
+        "risk_level": "MEDIUM"
+      },
+      "notes": "双后缀 invoice.pdf.exe，声明扩展名 .exe 不再触发魔数伪装（30 分中危）"
+    },
+    {
+      "id": "M-11",
+      "category": "malicious",
+      "file": "malicious/M-11-fake-pdf-mz.eml",
+      "bytes": 912,
+      "sha256": "f11a42c1f3e1eb32bf0f30de07064fcea7d651a328437063d7c3c217a35eb939",
+      "expected": {
+        "rules": [
+          "R-ATT-002"
+        ],
+        "sum_weights": 45,
+        "override_floor": 80,
+        "risk_score": 80,
+        "risk_level": "HIGH"
+      },
+      "notes": "声明 .pdf 实为 MZ 可执行文件，触发底线 80（HIGH）"
+    },
+    {
+      "id": "M-12",
+      "category": "malicious",
+      "file": "malicious/M-12-macro-docx.eml",
+      "bytes": 1688,
+      "sha256": "21cb390e0541e910118681b2835197a0374ca9dc503b257043a701ad1fc4cf90",
+      "expected": {
+        "rules": [
+          "R-ATT-003"
+        ],
+        "sum_weights": 35,
+        "override_floor": 65,
+        "risk_score": 65,
+        "risk_level": "HIGH"
+      },
+      "notes": "OOXML 内含 vbaProject.bin，不解压只读中央目录，触发底线 65（HIGH）"
+    },
+    {
+      "id": "M-13",
+      "category": "malicious",
+      "file": "malicious/M-13-html-attachment.eml",
+      "bytes": 1028,
+      "sha256": "7b6349f9d5c9c0d261d1dca321a3f3d8f26bc0c71f406e1912871a13d55f07eb",
+      "expected": {
+        "rules": [
+          "R-ATT-004",
+          "R-BAIT-001"
+        ],
+        "sum_weights": 30,
+        "override_floor": 0,
+        "risk_score": 30,
+        "risk_level": "MEDIUM"
+      },
+      "notes": "HTML 附件伪装假登录页 + 诱饵词（30 分中危）"
+    },
+    {
+      "id": "M-14",
+      "category": "malicious",
+      "file": "malicious/M-14-rtlo-filename.eml",
+      "bytes": 917,
+      "sha256": "03aa2cf1d8555e468b45687bf1cf631ca558ef191108bb7848a56569a788ebb6",
+      "expected": {
+        "rules": [
+          "R-ATT-005",
+          "R-BAIT-001"
+        ],
+        "sum_weights": 30,
+        "override_floor": 0,
+        "risk_score": 30,
+        "risk_level": "MEDIUM"
+      },
+      "notes": "文件名含 RTLO 双向控制字符 + 诱饵词（30 分中危）"
+    },
+    {
+      "id": "M-15",
+      "category": "malicious",
+      "file": "malicious/M-15-combo-full.eml",
+      "bytes": 1566,
+      "sha256": "51ae41c6653e7792213d8da424255e65878ae9b679cf5ba0d3489afdfa4420d7",
+      "expected": {
+        "rules": [
+          "R-AUTH-001",
+          "R-AUTH-002",
+          "R-DOM-001",
+          "R-URL-001",
+          "R-ATT-002",
+          "R-BAIT-001"
+        ],
+        "sum_weights": 145,
+        "override_floor": 80,
+        "risk_score": 100,
+        "risk_level": "HIGH"
+      },
+      "notes": "组合攻击，与 shared/examples/alert.example.json 对齐：6 条规则、权重和 145、底线 80、总分 100（HIGH）"
+    },
+    {
+      "id": "M-16",
+      "category": "malicious",
+      "file": "malicious/M-16-combo-punycode-web.eml",
+      "bytes": 1265,
+      "sha256": "5f90e0581a8dae9930d2b3a132103b0569ca1c529a67164b846b0fa8b878a9bb",
+      "expected": {
+        "rules": [
+          "R-AUTH-002",
+          "R-AUTH-003",
+          "R-DOM-003",
+          "R-URL-003",
+          "R-URL-004"
+        ],
+        "sum_weights": 105,
+        "override_floor": 0,
+        "risk_score": 100,
+        "risk_level": "HIGH"
+      },
+      "notes": "认证失败/冲突 + Punycode 同形域 + 短链 + 密码框（105 分 HIGH）"
+    },
+    {
+      "id": "M-17",
+      "category": "malicious",
+      "file": "malicious/M-17-combo-attachments.eml",
+      "bytes": 1959,
+      "sha256": "951b9753da1a26c9b29b328206774d4b32df5972c8d975aa417ea8b68eef8e0e",
+      "expected": {
+        "rules": [
+          "R-ATT-001",
+          "R-ATT-003",
+          "R-BAIT-001"
+        ],
+        "sum_weights": 75,
+        "override_floor": 65,
+        "risk_score": 75,
+        "risk_level": "HIGH"
+      },
+      "notes": "双后缀 + 含宏 OOXML + 诱饵词，底线 65、总分 75（HIGH）"
+    },
+    {
+      "id": "M-18",
+      "category": "malicious",
+      "file": "malicious/M-18-combo-ceo.eml",
+      "bytes": 901,
+      "sha256": "345484d260ac561771c63bc592004a61701d6392a76ce4bf0a9ba1b9a3df5e80",
+      "expected": {
+        "rules": [
+          "R-AUTH-004",
+          "R-AUTH-005",
+          "R-DOM-002",
+          "R-URL-001"
+        ],
+        "sum_weights": 90,
+        "override_floor": 0,
+        "risk_score": 90,
+        "risk_level": "HIGH"
+      },
+      "notes": "高管显示名 + 退信缺失 + 编辑距离仿冒域 + 锚文本错位（90 分 HIGH）"
+    },
+    {
+      "id": "N-01",
+      "category": "normal",
+      "file": "normal/N-01-internal-newsletter.eml",
+      "bytes": 595,
+      "sha256": "0b2d0c840a68fd82c77bffc04430f3c2b7a9d1c7ef9deba89c87900568f68533",
+      "expected": {
+        "rules": [],
+        "sum_weights": 0,
+        "override_floor": 0,
+        "risk_score": 0,
+        "risk_level": "LOW"
+      },
+      "notes": "内部正常通知（0 分 LOW）"
+    },
+    {
+      "id": "N-02",
+      "category": "normal",
+      "file": "normal/N-02-marketing-tracking.eml",
+      "bytes": 1270,
+      "sha256": "0447bde1a42a1f871da0e32203ee355956849eaf6e1d8660f64b25607f01f5ca",
+      "expected": {
+        "rules": [],
+        "sum_weights": 0,
+        "override_floor": 0,
+        "risk_score": 0,
+        "risk_level": "LOW"
+      },
+      "notes": "带追踪链接的正常营销邮件，锚文本无域名（0 分 LOW）"
+    },
+    {
+      "id": "N-03",
+      "category": "normal",
+      "file": "normal/N-03-normal-pdf.eml",
+      "bytes": 941,
+      "sha256": "5303e4df542157c1041cfc6c1f23d68d34216c46ba821302563187a050420db1",
+      "expected": {
+        "rules": [],
+        "sum_weights": 0,
+        "override_floor": 0,
+        "risk_score": 0,
+        "risk_level": "LOW"
+      },
+      "notes": "外部合作方正常 PDF 账单，认证通过（0 分 LOW）"
+    },
+    {
+      "id": "N-04",
+      "category": "normal",
+      "file": "normal/N-04-normal-docx.eml",
+      "bytes": 1567,
+      "sha256": "e46356c1dc347a8c6352e3a447109a7225af2ad1965f580889ed11cbeedd4aea",
+      "expected": {
+        "rules": [],
+        "sum_weights": 0,
+        "override_floor": 0,
+        "risk_score": 0,
+        "risk_level": "LOW"
+      },
+      "notes": "内部正常 .docx 附件，ZIP 目录无宏条目（0 分 LOW）"
+    },
+    {
+      "id": "N-05",
+      "category": "normal",
+      "file": "normal/N-05-short-domain-qq.eml",
+      "bytes": 476,
+      "sha256": "4b561a8b8a208440157434a94deca6fa6fcf1149c5d50f8ffcbd5eca03ccfd85",
+      "expected": {
+        "rules": [],
+        "sum_weights": 0,
+        "override_floor": 0,
+        "risk_score": 0,
+        "risk_level": "LOW"
+      },
+      "notes": "短域 qq.com 难负样本，无异常特征（0 分 LOW）"
+    },
+    {
+      "id": "N-06",
+      "category": "normal",
+      "file": "normal/N-06-short-domain-163.eml",
+      "bytes": 1113,
+      "sha256": "35a247417f7437adfe1af1abaf60e2e55d2ef30d91a82ac7d4a1927364b60b77",
+      "expected": {
+        "rules": [],
+        "sum_weights": 0,
+        "override_floor": 0,
+        "risk_score": 0,
+        "risk_level": "LOW"
+      },
+      "notes": "163 正常资讯邮件，链接非短链、锚文本无域名（0 分 LOW）"
+    },
+    {
+      "id": "N-07",
+      "category": "normal",
+      "file": "normal/N-07-internal-subdomain.eml",
+      "bytes": 1167,
+      "sha256": "377e340b59212ad7350ef727b04cd46d7dd7b301fdb593cb1d8e4eb991a08264",
+      "expected": {
+        "rules": [],
+        "sum_weights": 0,
+        "override_floor": 0,
+        "risk_score": 0,
+        "risk_level": "LOW"
+      },
+      "notes": "公司合法子域邮件与链接，受保护域豁免（0 分 LOW）"
+    },
+    {
+      "id": "N-08",
+      "category": "normal",
+      "file": "normal/N-08-external-statement.eml",
+      "bytes": 963,
+      "sha256": "eed91da570cbfcabf11613afb2dd177885fd94a80babc7dc531bb3cb4cb88f5c",
+      "expected": {
+        "rules": [],
+        "sum_weights": 0,
+        "override_floor": 0,
+        "risk_score": 0,
+        "risk_level": "LOW"
+      },
+      "notes": "外部银行正常对账单，无诱饵词与异常认证（0 分 LOW）"
+    },
+    {
+      "id": "N-09",
+      "category": "normal",
+      "file": "normal/N-09-payroll-notice.eml",
+      "bytes": 515,
+      "sha256": "783ea124b550792aee144b2c3a48dad7bc27e5ce0a7e3ac3534cd1c34160165e",
+      "expected": {
+        "rules": [
+          "R-BAIT-001"
+        ],
+        "sum_weights": 10,
+        "override_floor": 0,
+        "risk_score": 10,
+        "risk_level": "LOW"
+      },
+      "notes": "内部工资条通知只命中诱饵词（10 分 LOW，验证低危不误报）"
+    },
+    {
+      "id": "N-10",
+      "category": "normal",
+      "file": "normal/N-10-plain-ip-text.eml",
+      "bytes": 558,
+      "sha256": "6112331464a93453970d738d343e971d2ebfcffbfdfffecb452f97525420da8b",
+      "expected": {
+        "rules": [],
+        "sum_weights": 0,
+        "override_floor": 0,
+        "risk_score": 0,
+        "risk_level": "LOW"
+      },
+      "notes": "正文纯文本提及 IP（非链接主机），不应命中 IP 直连（0 分 LOW）"
+    },
+    {
+      "id": "X-01",
+      "category": "malformed",
+      "file": "malformed/X-01-oversize.eml",
+      "bytes": 37308180,
+      "sha256": "7e88a1a2a41b551e03fc189d5f4a64c4bc7bb986680564c8aa846097206bb170",
+      "expected": {
+        "outcome": "SKIPPED_OVERSIZE",
+        "risk_level": null,
+        "rules": [],
+        "note": "附件被跳过，不进入 indicators.attachments 与 R-ATT-* 判定；头/域/链接照常检测；崩溃数 = 0"
+      },
+      "notes": "超过 25MB：仅拉头与正文，超大附件标 SKIPPED_OVERSIZE 且不触发 R-ATT-*"
+    },
+    {
+      "id": "X-02",
+      "category": "malformed",
+      "file": "malformed/X-02-corrupt-zip.eml",
+      "bytes": 1120,
+      "sha256": "cb8e9871ae5cc32651365b99b2c33be06c55a800abf7f7100fb0b74b91332c96",
+      "expected": {
+        "outcome": "FAILED(PARSE)",
+        "risk_level": null,
+        "rules": [],
+        "note": "中央目录无法读取时该封转 FAILED，不命中 R-ATT-003"
+      },
+      "notes": "ZIP 中央目录损坏：不解压，单封标 FAILED(PARSE) 隔离，0 崩溃"
+    }
+  ]
+}

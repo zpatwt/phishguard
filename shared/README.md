@@ -11,12 +11,17 @@
 | `schemas/rules_package.schema.json` | 规则包结构（`GET/PUT /api/v1/rules` 与 `GET /api/v1/rules/latest`） |
 | `rules.json` | 5 维 21 条 P0 白盒规则（权重、底线、判定条件、例外、证据模板、参数表、默认黑白名单），版本 `v1.0.0` |
 | `api-contract.md` | 9 组接口（共 15 个路径 / 18 个操作，含规则历史与回滚）的方法、鉴权、角色、请求/响应字段、幂等、ETag/304、分页、审计哈希链 |
+| `openapi.yaml` | OpenAPI 3.1 全量接口描述（15 路径 / 18 操作），含外部 `$ref` 到 `schemas/*.schema.json` 与 P1 可选扩展参数 |
+| `ddl/client_sqlite.sql` | 客户端本地 SQLite 物理结构（8 张表，WAL，约束/索引与状态 CHECK） |
+| `ddl/server_sqlite.sql` | 平台数据库物理结构（14 张表，WAL，含 P1 战役/回溯表与审计链） |
 | `state-machine.md` | 客户端本地 SQLite 4+2 状态机、去重/幂等键、优先级、在线/离线差异与崩溃恢复 |
 | `rbac.md` | 三角色权限矩阵与三权分立硬约束 |
 | `dirty-data.md` | `Egress Guard` 三层校验与 `DG-01~06` 脏数据单测门禁 |
 | `examples/alert.example.json` | 通过 Schema 的高危告警示例（含 6 条证据，风险分 100） |
 | `examples/stats_daily.example.json` | 每日计数示例 |
 | `tests/test_contracts.py` | 契约自动校验：Schema、规则数量/唯一性、评分一致性、脏数据负例 |
+| `tests/validate_ddl.py` | 双库 DDL 在内存 SQLite 实跑校验：建表、唯一约束、状态 CHECK、规则当前版本唯一 |
+| `tests/validate_openapi.py` | OpenAPI 解析校验：15 路径、18 操作、鉴权声明与全部 `$ref` 可解析 |
 
 ## 关键编码口径
 
@@ -41,12 +46,16 @@
 - **客户端**：`Egress Guard` 先用同一份 `alert.schema.json` 校验，再检查模板化 summary 和黑名单兜底；规则同步后用 `rules_package.schema.json` 校验并核对 `version + sha256` 后再原子切换。
 - **Web 前端**：按 `rbac.md` 显示菜单和按钮；员工只看到本人数据，审计员只看到只读页面和审计页。
 - **评测脚本**：按 `rules.json` 的 id/权重/floor 校验命中规则与评分，按告警 Schema 校验上报载荷。
+- **P1 拓展（向后兼容，不新增路径）**：`GET /api/v1/stats/overview?include=campaigns` 附加战役列表；`GET /api/v1/alerts?retro_tagged=true` 与告警 `retro_tags` 字段返回拉黑回溯标记；`GET /api/v1/rules?include=efficacy` 附加规则效能统计。P0 缺省请求的响应形状保持不变。
 
 ## 校验方式
 
 ```bash
 # 仅校验 shared 契约（需要 jsonschema）
 python3 shared/tests/validate.py
+# 双库 DDL 与 OpenAPI 结构校验
+python3 shared/tests/validate_ddl.py
+python3 shared/tests/validate_openapi.py
 # 或使用 pytest
 pytest shared/tests
 ```

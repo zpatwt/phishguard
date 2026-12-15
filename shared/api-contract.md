@@ -1,7 +1,7 @@
 # 核心 API 契约（v1.0 冻结）
 
 > 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v4.0 §3.5，与 `schemas/*.schema.json`、`rules.json` 配套使用。
-> 本文件定义 9 组接口（共 15 个路径 / 18 个操作），客户端、服务端、Web 前端一律以此为准。
+> 本文件定义 9 组接口（共 15 个路径 / 18 个操作），客户端、服务端、Web 前端一律以此为准。OpenAPI 3.1 形态见 `shared/openapi.yaml`，双库物理结构见 `shared/ddl/*.sql`。
 
 ## 0. 通用约定
 
@@ -36,6 +36,16 @@
 | 9 | 审计 | GET / POST | `/api/v1/audit/logs`、`/api/v1/audit/anchor`、`/api/v1/audit/verify` | Web JWT：仅审计员（管理员/员工 403） |
 
 > 账号创建、停用和角色分配由初始化或运维脚本完成，**不提供在线用户/角色管理接口**；审计员账号仅能在系统初始化（seed）阶段生成。任何在线接口都不能创建、授予或撤销审计员角色。
+
+### 1.1 P1 拓展的向后兼容约定（不新增路径）
+
+| 拓展 | 可选参数 / 附加字段 | 说明 |
+| --- | --- | --- |
+| P1-01 跨端同源战役聚类 | `GET /api/v1/stats/overview?include=campaigns` → 响应附加 `campaigns[]` | 仅组织范围（admin/auditor）返回全组织战役；员工范围仅返回包含本人告警的战役且不暴露其他用户身份 |
+| P1-02 一键拉黑历史回溯重标 | `GET /api/v1/alerts?retro_tagged=true`；告警对象附加 `retro_tags[]`；`PATCH verdict`（blocklist）响应附加 `retro_tagged_count` | 仅筛选带未处理回溯标记的告警；缺省参数与 P0 响应保持兼容 |
+| P1-03 规则效能与误报率分析 | `GET /api/v1/rules?include=efficacy` → 响应附加 `efficacy[]` | 管理员/审计员可用；仅附加字段，规则包 P0 字段不变 |
+
+> P1 字段均为可选附加：未携带扩展参数时，接口响应与 P0 冻结形状完全一致。
 
 ## 2. 分接口说明
 

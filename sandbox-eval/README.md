@@ -39,3 +39,28 @@ python3 sandbox-eval/imap_smoke_test.py
 ```bash
 docker compose -f sandbox-eval/docker-compose.yml down
 ```
+
+## 标准评测集（30 封）
+
+评测集由脚本生成，样本 `.eml` 不提交 Git，可随时重建：
+
+```bash
+# 生成 30 封样本（18 恶意 + 10 正常 + 2 畸形）与 dataset/manifest.json
+python3 sandbox-eval/generate_dataset.py
+
+# 仅校验 manifest 预期分数与 shared/rules.json 一致
+python3 sandbox-eval/generate_dataset.py --check
+
+# 投递到本地 Dovecot 沙箱（先启动 compose）
+docker compose -f sandbox-eval/docker-compose.yml up -d
+python3 sandbox-eval/deliver_dataset.py --category malicious
+python3 sandbox-eval/deliver_dataset.py --category normal
+
+# 可选：通过 SMTP 投递
+python3 sandbox-eval/deliver_dataset.py --mode smtp --smtp-host 127.0.0.1 --smtp-port 1025
+```
+
+- `dataset/manifest.json`：记录每封样本的类别、预期命中规则、权重和、底线分、风险分、风险等级与说明；
+- 投递脚本默认使用 IMAP `APPEND` 写入 `INBOX`，可避开沙箱未开放 SMTP 的限制；`--dry-run` 可预览但不连接服务器；
+- `X-01` 为 26MB 超大样本（默认生成，约 36MB 磁盘占用），可用 `--skip-oversize` 跳过；
+- 详见 [D3 详细设计说明书 §9](../docs/D3-详细设计说明书.md)。
