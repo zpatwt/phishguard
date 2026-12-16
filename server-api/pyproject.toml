@@ -16,6 +16,7 @@ dependencies = [
   "jsonschema",
   "httpx",
   "pytest",
+  "pyyaml",
 ]
 
 [project.scripts]
