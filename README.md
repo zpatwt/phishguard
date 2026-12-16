@@ -1,5 +1,13 @@
 # PhishGuard 企业邮件安全与反钓鱼系统
 
+PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖终端检测、平台研判、规则运营、态势看板与防篡改审计的完整闭环。系统由本地客户端 Agent、服务端 API 与 Web 管理平台三部分组成，检测逻辑采用 5 维 21 条确定性规则的完全白盒评分，并贯穿三条不可妥协的安全红线：
+
+1. **原文不离端**：邮件正文、主题原文、真实明文邮箱、原始附件与文件名不离开终端，不上传、不落平台库、不写日志；
+2. **低危不露域**：低危邮件仅在终端本地按天计数，平台只接收纯数字统计，不包含任何域名；
+3. **检测全白盒**：5 维 21 条规则（`identity_auth`、`lookalike_domain`、`phishing_url`、`attachment_magic`、`blacklist_bait`）确定性加权评分，证据链可逐条追溯，无黑盒模型。
+
+## 系统架构总览
+
 <p align="center">
   <img src="./docs/assets/phishguard-functional-architecture.png" alt="PhishGuard 功能架构图" width="100%" />
 </p>
@@ -9,12 +17,6 @@
   <img src="./docs/assets/phishguard-technical-architecture.png" alt="PhishGuard 技术架构图" width="620" />
 </p>
 <p align="center"><sub><b>技术架构图</b> · 展示层 / 接入层 / 应用层 / 数据层 / 运行环境</sub></p>
-
-PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖终端检测、平台研判、规则运营、态势看板与防篡改审计的完整闭环。系统由本地客户端 Agent、服务端 API 与 Web 管理平台三部分组成，检测逻辑采用 5 维 21 条确定性规则的完全白盒评分，并贯穿三条不可妥协的安全红线：
-
-1. **原文不离端**：邮件正文、主题原文、真实明文邮箱、原始附件与文件名不离开终端，不上传、不落平台库、不写日志；
-2. **低危不露域**：低危邮件仅在终端本地按天计数，平台只接收纯数字统计，不包含任何域名；
-3. **检测全白盒**：5 维 21 条规则（`identity_auth`、`lookalike_domain`、`phishing_url`、`attachment_magic`、`blacklist_bait`）确定性加权评分，证据链可逐条追溯，无黑盒模型。
 
 ## 目录结构
 
