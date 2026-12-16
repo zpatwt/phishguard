@@ -430,6 +430,13 @@ async function submit() {
   overflow: hidden;
 }
 
+/* 输入框 placeholder 在两个主题底上都需 ≥4.5:1，naive-ui 默认值偏暗 */
+.login-shell :deep(input::placeholder),
+.login-shell :deep(textarea::placeholder) {
+  color: #93b8bd !important;
+  opacity: 1;
+}
+
 .mesh-bg {
   position: absolute;
   inset: 0;
@@ -730,7 +737,7 @@ async function submit() {
 .pillar-sub {
   font-size: 12px;
   line-height: 1.5;
-  color: #8ab0b5;
+  color: var(--muted-soft);
 }
 
 .login-panel {
@@ -791,7 +798,7 @@ async function submit() {
 
 .login-caption {
   font-size: 13px;
-  color: #7ea3a8;
+  color: var(--muted);
   margin: 0;
 }
 
@@ -824,7 +831,7 @@ async function submit() {
 }
 
 .role-desc {
-  color: #7ea3a8;
+  color: var(--muted);
 }
 
 @media (max-width: 980px) {

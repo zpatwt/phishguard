@@ -18,7 +18,9 @@
   --hero-border: rgba(45, 212, 191, 0.34);
   --ink: #eef7f6;
   --slate: #cde0df;
-  --muted: #7ea3a8;
+  --muted: #8fb3b8;
+  /* 更小的说明文字：在 hero 底色 #0a3d3a 上仍需 ≥4.5:1 */
+  --muted-soft: #93b8bd;
   --line: rgba(94, 234, 212, 0.16);
   --line-soft: rgba(94, 234, 212, 0.08);
   --teal: #14b8a6;
@@ -96,6 +98,27 @@ a:focus-visible,
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visually hidden, still read by assistive tech (chart data tables, summaries) */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .mono {
@@ -544,19 +567,16 @@ a:focus-visible,
   gap: 10px;
   flex-wrap: wrap;
   font-size: 12px;
-  color: #8ab0b5;
+  color: var(--muted-soft);
 }
 
-.scope-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 11.5px;
+/* 范围只是文本标签，不做成可点击的胶囊，避免看起来像筛选器 */
+.scope-text {
+  font-size: 12px;
   font-weight: 600;
-  background: rgba(20, 184, 166, 0.18);
-  color: #5eead4;
-  border: 1px solid rgba(94, 234, 212, 0.38);
+  color: var(--muted-soft);
+  padding-left: 10px;
+  border-left: 1px solid rgba(94, 234, 212, 0.22);
 }
 
 .stat-grid {
@@ -572,11 +592,18 @@ a:focus-visible,
   border-right: 1px solid rgba(94, 234, 212, 0.1);
   transition: background-color 0.18s ease, box-shadow 0.18s ease;
 }
+.stat-card--link {
+  display: block;
+  color: inherit;
+  cursor: pointer;
+}
 
+
+/* 只有真正可点的统计卡才给 hover 反馈，其余卡片保持静止 */
 @media (hover: hover) and (pointer: fine) {
-  .stat-card:hover {
-    background: rgba(45, 212, 191, 0.06);
-    box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.18);
+  .stat-card--link:hover {
+    background: rgba(45, 212, 191, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.24);
   }
 }
 
@@ -590,7 +617,7 @@ a:focus-visible,
 }
 
 .stat-label {
-  color: #8ab0b5;
+  color: var(--muted-soft);
   font-size: 12px;
   font-weight: 500;
 }
@@ -616,13 +643,13 @@ a:focus-visible,
   text-shadow: 0 0 22px rgba(251, 191, 36, 0.38);
 }
 
-.stat-value.is-good {
-  color: #34d399;
-  text-shadow: 0 0 22px rgba(52, 211, 153, 0.4);
+/* 故障时不再给 0.0% 染绿：概率值只有在分母存在时才可判定（见 Disposed 口径） */
+.stat-value.is-idle {
+  color: #8fb3b8;
 }
 
 .stat-sub {
-  color: #6d8c91;
+  color: var(--muted-soft);
   font-size: 11.5px;
   margin-top: 6px;
 }
@@ -667,8 +694,41 @@ table.data tbody tr:hover td {
   background: var(--surface-hover);
 }
 
+/* 只有链接列才是可点的；行本身不再挂 click，避免在横向滚动的表格容器里误触 */
 table.data tr.clickable {
   cursor: pointer;
+}
+
+.cell-strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* 单元格内的链接：保留 11px 点击区和焦点环，不做整行点击 */
+.cell-link {
+  display: inline-block;
+  color: inherit;
+  border-bottom: 1px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.cell-link--mono {
+  font-family: 'Fira Code', 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cell-link:hover {
+    color: var(--teal-bright);
+    border-bottom-color: var(--teal-bright);
+  }
+}
+
+/* 横向滚动的表格容器 */
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .domain-cell {
@@ -784,6 +844,13 @@ table.data tr.clickable {
   border: 1px solid var(--tag-retro-bd);
 }
 
+/* 中性计数标签：数量不是风险等级，不要借用 tag-high 的语义色 */
+.tag-neutral {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--slate);
+  border: 1px solid var(--line);
+}
+
 .toolbar {
   display: flex;
   gap: 10px;
@@ -896,6 +963,158 @@ table.data tr.clickable {
   margin-top: 8px;
 }
 
+/* ── Page head actions / 相对时间 ───────────────────────────────── */
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.refresh-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.refresh-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.refresh-meta.is-stale {
+  color: var(--tag-med-fg);
+}
+
+.stale-flag {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-weight: 600;
+  color: var(--tag-med-fg);
+  background: var(--tag-med-bg);
+  border: 1px solid var(--tag-med-bd);
+}
+
+/* ── 指标口径说明角标 ─────────────────────────────────────────── */
+.q-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-left: 5px;
+  border-radius: 50%;
+  border: 1px solid rgba(45, 212, 191, 0.34);
+  background: rgba(20, 184, 166, 0.1);
+  color: var(--teal-bright);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: help;
+}
+
+/* ── 错误卡 / 空态 ─────────────────────────────────────────────── */
+.error-card {
+  border-color: rgba(251, 113, 133, 0.4);
+  background: rgba(48, 15, 21, 0.72);
+  margin-bottom: 16px;
+}
+
+.error-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.error-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--tag-high-fg);
+}
+
+.error-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.error-hint {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--slate);
+}
+
+.error-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.error-detail {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.error-detail summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--slate);
+}
+
+.error-detail-body {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(7, 17, 20, 0.6);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+}
+
+.empty-card {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 44px 20px;
+}
+
+.empty-icon {
+  width: 30px;
+  height: 30px;
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.empty-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.empty-note {
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 60ch;
+  line-height: 1.6;
+}
+
+/* 诱饵类型 pill 之间的间距（取代内联 margin-right） */
+.pill-spaced {
+  margin-right: 4px;
+}
+
 .chart {
   width: 100%;
   height: 300px;
@@ -998,12 +1217,30 @@ table.data tr.clickable {
   }
 }
 
+/*
+ * 减少动态效果：只停掉循环装饰（扫光、脉冲、准星旋转），
+ * 保留颜色/透明度这类状态改变反馈——否则 hover、focus、loading 的
+ * 确认信号也会一起消失。
+ */
 @media (prefers-reduced-motion: reduce) {
+  .dock::after,
+  .egress-dot,
+  .orb-spin,
+  .orb-spin-rev {
+    animation: none !important;
+  }
+
+  /* 只压缩位移类过渡，保留颜色与透明度反馈 */
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: color, background-color, border-color, box-shadow, opacity, outline-color !important;
+  }
+
+  .pg-view-enter-from,
+  .pg-view-leave-to,
+  .pg-fade-enter-from,
+  .pg-fade-leave-to {
+    transform: none !important;
   }
 }
