@@ -12,5 +12,13 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/zrender')) return 'zrender'
+          if (id.includes('node_modules/echarts')) return 'echarts'
+        },
+      },
+    },
   },
 })
