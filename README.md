@@ -11,7 +11,7 @@
 ![Eval](https://img.shields.io/badge/eval-18%2F18%20detection-2ea44f)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey)
 
-[⚡ 快速开始](#-快速开始) · [🧭 系统架构](#-系统架构) · [📈 评测与测试](#-评测与测试) · [📚 文档](#-文档) · [🤝 贡献](#-贡献)
+[⚡ 快速开始](#-快速开始) · [🧭 系统架构](#-系统架构) · [📈 评测与测试](#-评测与测试) · [📚 文档](#-文档) · [🤝 贡献](#-贡献) · [English](./README.en.md)
 
 </div>
 
@@ -247,6 +247,19 @@ PhishGuard/
 - **规则与设备管理**：管理员可查看并编辑 21 条规则与黑白名单 JSON，校验后发布新版本；查看版本历史并回滚、规则效能（P1-03）、签发/吊销设备 Token；
 - **合规审计中心**：分页查看审计日志、复制哈希、导出当前锚点、执行全链或锚点校验并展示结果。
 
+## 📸 界面预览
+
+<p align="center">
+  <img src="./docs/assets/screenshot-dashboard.png" alt="PhishGuard 风险态势看板" width="100%" />
+</p>
+<p align="center"><sub><b>风险态势看板</b> · 实时安全状态 · 7 日扫描 / 告警趋势 · 5 维攻击分布 · 同源钓鱼战役</sub></p>
+
+<p align="center">
+  <img src="./docs/assets/screenshot-alerts.png" alt="PhishGuard 可疑告警中心" width="100%" />
+</p>
+<p align="center"><sub><b>可疑告警中心</b> · 风险等级 / 状态 / 发件域筛选 · 命中依据与处置入口</sub></p>
+
+
 ## 📈 评测与测试
 
 ```bash
@@ -312,6 +325,12 @@ PhishGuard/
 | [shared/api-contract.md](shared/api-contract.md) | API 契约与错误码 |
 | [shared/rbac.md](shared/rbac.md) · [state-machine.md](shared/state-machine.md) · [dirty-data.md](shared/dirty-data.md) | 权限矩阵 · 状态机 · 脏数据门禁 |
 | [sandbox-eval/connectivity-report.md](sandbox-eval/connectivity-report.md) | Dovecot 沙箱 9/9 冒烟报告 |
+
+## 💐 Contributors
+
+感谢一起把 PhishGuard 做出来的伙伴（人类 + AI）：
+
+**DeepSeek** · **Gemini** · **Cindy** · **Alma** 🎉
 
 ## 📄 License
 
