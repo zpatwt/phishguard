@@ -26,3 +26,6 @@ build/
 
 # Generated evaluation samples (rebuild with sandbox-eval/generate_dataset.py)
 sandbox-eval/dataset/**/*.eml
+
+# Runtime data (local demo/seed databases and secrets)
+server-api/data/

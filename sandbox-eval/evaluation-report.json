@@ -1,0 +1,543 @@
+{
+  "generated_at": "2026-12-15T19:29:30+08:00",
+  "rules_version": "v1.0.0",
+  "samples": 30,
+  "confusion_matrix": {
+    "TP": 18,
+    "FN": 0,
+    "FP": 0,
+    "TN": 10
+  },
+  "detection_rate": 1.0,
+  "false_positive_rate": 0.0,
+  "malicious_total": 18,
+  "normal_total": 10,
+  "crashes": 0,
+  "timing_ms": {
+    "mean": 15.3,
+    "p50": 1.1,
+    "p95": 13.6,
+    "max": 405.1
+  },
+  "acceptance": {
+    "malicious_detected_ge_16_of_18": true,
+    "false_positive_le_1_of_10": true,
+    "crashes_eq_0": true
+  },
+  "details": [
+    {
+      "id": "M-01",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "MEDIUM",
+      "got_level": "MEDIUM",
+      "expected_score": 60,
+      "got_score": 60,
+      "expected_rules": [
+        "R-AUTH-001",
+        "R-AUTH-004",
+        "R-AUTH-005"
+      ],
+      "got_rules": [
+        "R-AUTH-001",
+        "R-AUTH-004",
+        "R-AUTH-005"
+      ],
+      "ok": true,
+      "elapsed_ms": 13.6
+    },
+    {
+      "id": "M-02",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "MEDIUM",
+      "got_level": "MEDIUM",
+      "expected_score": 35,
+      "got_score": 35,
+      "expected_rules": [
+        "R-AUTH-002",
+        "R-AUTH-003"
+      ],
+      "got_rules": [
+        "R-AUTH-002",
+        "R-AUTH-003"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.1
+    },
+    {
+      "id": "M-03",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "MEDIUM",
+      "got_level": "MEDIUM",
+      "expected_score": 60,
+      "got_score": 60,
+      "expected_rules": [
+        "R-AUTH-001",
+        "R-AUTH-004",
+        "R-AUTH-005"
+      ],
+      "got_rules": [
+        "R-AUTH-001",
+        "R-AUTH-004",
+        "R-AUTH-005"
+      ],
+      "ok": true,
+      "elapsed_ms": 0.9
+    },
+    {
+      "id": "M-04",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "MEDIUM",
+      "got_level": "MEDIUM",
+      "expected_score": 50,
+      "got_score": 50,
+      "expected_rules": [
+        "R-DOM-001",
+        "R-BAIT-001"
+      ],
+      "got_rules": [
+        "R-DOM-001",
+        "R-BAIT-001"
+      ],
+      "ok": true,
+      "elapsed_ms": 0.9
+    },
+    {
+      "id": "M-05",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "MEDIUM",
+      "got_level": "MEDIUM",
+      "expected_score": 45,
+      "got_score": 45,
+      "expected_rules": [
+        "R-DOM-002",
+        "R-BAIT-001"
+      ],
+      "got_rules": [
+        "R-DOM-002",
+        "R-BAIT-001"
+      ],
+      "ok": true,
+      "elapsed_ms": 0.9
+    },
+    {
+      "id": "M-06",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "MEDIUM",
+      "got_level": "MEDIUM",
+      "expected_score": 50,
+      "got_score": 50,
+      "expected_rules": [
+        "R-DOM-003",
+        "R-BAIT-001"
+      ],
+      "got_rules": [
+        "R-DOM-003",
+        "R-BAIT-001"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.2
+    },
+    {
+      "id": "M-07",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "MEDIUM",
+      "got_level": "MEDIUM",
+      "expected_score": 30,
+      "got_score": 30,
+      "expected_rules": [
+        "R-URL-001",
+        "R-URL-002"
+      ],
+      "got_rules": [
+        "R-URL-001",
+        "R-URL-002"
+      ],
+      "ok": true,
+      "elapsed_ms": 9.4
+    },
+    {
+      "id": "M-08",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "MEDIUM",
+      "got_level": "MEDIUM",
+      "expected_score": 30,
+      "got_score": 30,
+      "expected_rules": [
+        "R-URL-003",
+        "R-URL-004"
+      ],
+      "got_rules": [
+        "R-URL-003",
+        "R-URL-004"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.9
+    },
+    {
+      "id": "M-09",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "MEDIUM",
+      "got_level": "MEDIUM",
+      "expected_score": 30,
+      "got_score": 30,
+      "expected_rules": [
+        "R-URL-005",
+        "R-BAIT-001"
+      ],
+      "got_rules": [
+        "R-URL-005",
+        "R-BAIT-001"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.5
+    },
+    {
+      "id": "M-10",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "MEDIUM",
+      "got_level": "MEDIUM",
+      "expected_score": 30,
+      "got_score": 30,
+      "expected_rules": [
+        "R-ATT-001"
+      ],
+      "got_rules": [
+        "R-ATT-001"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.2
+    },
+    {
+      "id": "M-11",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "HIGH",
+      "got_level": "HIGH",
+      "expected_score": 80,
+      "got_score": 80,
+      "expected_rules": [
+        "R-ATT-002"
+      ],
+      "got_rules": [
+        "R-ATT-002"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.2
+    },
+    {
+      "id": "M-12",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "HIGH",
+      "got_level": "HIGH",
+      "expected_score": 65,
+      "got_score": 65,
+      "expected_rules": [
+        "R-ATT-003"
+      ],
+      "got_rules": [
+        "R-ATT-003"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.4
+    },
+    {
+      "id": "M-13",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "MEDIUM",
+      "got_level": "MEDIUM",
+      "expected_score": 30,
+      "got_score": 30,
+      "expected_rules": [
+        "R-ATT-004",
+        "R-BAIT-001"
+      ],
+      "got_rules": [
+        "R-ATT-004",
+        "R-BAIT-001"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.7
+    },
+    {
+      "id": "M-14",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "MEDIUM",
+      "got_level": "MEDIUM",
+      "expected_score": 30,
+      "got_score": 30,
+      "expected_rules": [
+        "R-ATT-005",
+        "R-BAIT-001"
+      ],
+      "got_rules": [
+        "R-ATT-005",
+        "R-BAIT-001"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.4
+    },
+    {
+      "id": "M-15",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "HIGH",
+      "got_level": "HIGH",
+      "expected_score": 100,
+      "got_score": 100,
+      "expected_rules": [
+        "R-AUTH-001",
+        "R-AUTH-002",
+        "R-DOM-001",
+        "R-URL-001",
+        "R-ATT-002",
+        "R-BAIT-001"
+      ],
+      "got_rules": [
+        "R-AUTH-001",
+        "R-AUTH-002",
+        "R-DOM-001",
+        "R-URL-001",
+        "R-ATT-002",
+        "R-BAIT-001"
+      ],
+      "ok": true,
+      "elapsed_ms": 2.0
+    },
+    {
+      "id": "M-16",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "HIGH",
+      "got_level": "HIGH",
+      "expected_score": 100,
+      "got_score": 100,
+      "expected_rules": [
+        "R-AUTH-002",
+        "R-AUTH-003",
+        "R-DOM-003",
+        "R-URL-003",
+        "R-URL-004"
+      ],
+      "got_rules": [
+        "R-AUTH-002",
+        "R-AUTH-003",
+        "R-DOM-003",
+        "R-URL-003",
+        "R-URL-004"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.5
+    },
+    {
+      "id": "M-17",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "HIGH",
+      "got_level": "HIGH",
+      "expected_score": 75,
+      "got_score": 75,
+      "expected_rules": [
+        "R-ATT-001",
+        "R-ATT-003",
+        "R-BAIT-001"
+      ],
+      "got_rules": [
+        "R-ATT-001",
+        "R-ATT-003",
+        "R-BAIT-001"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.7
+    },
+    {
+      "id": "M-18",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "HIGH",
+      "got_level": "HIGH",
+      "expected_score": 90,
+      "got_score": 90,
+      "expected_rules": [
+        "R-AUTH-004",
+        "R-AUTH-005",
+        "R-DOM-002",
+        "R-URL-001"
+      ],
+      "got_rules": [
+        "R-AUTH-004",
+        "R-AUTH-005",
+        "R-DOM-002",
+        "R-URL-001"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.7
+    },
+    {
+      "id": "N-01",
+      "category": "normal",
+      "predicted": "SCANNED",
+      "expected_level": "LOW",
+      "got_level": "LOW",
+      "expected_score": 0,
+      "got_score": 0,
+      "expected_rules": [],
+      "got_rules": [],
+      "ok": true,
+      "elapsed_ms": 0.4
+    },
+    {
+      "id": "N-02",
+      "category": "normal",
+      "predicted": "SCANNED",
+      "expected_level": "LOW",
+      "got_level": "LOW",
+      "expected_score": 0,
+      "got_score": 0,
+      "expected_rules": [],
+      "got_rules": [],
+      "ok": true,
+      "elapsed_ms": 0.9
+    },
+    {
+      "id": "N-03",
+      "category": "normal",
+      "predicted": "SCANNED",
+      "expected_level": "LOW",
+      "got_level": "LOW",
+      "expected_score": 0,
+      "got_score": 0,
+      "expected_rules": [],
+      "got_rules": [],
+      "ok": true,
+      "elapsed_ms": 0.8
+    },
+    {
+      "id": "N-04",
+      "category": "normal",
+      "predicted": "SCANNED",
+      "expected_level": "LOW",
+      "got_level": "LOW",
+      "expected_score": 0,
+      "got_score": 0,
+      "expected_rules": [],
+      "got_rules": [],
+      "ok": true,
+      "elapsed_ms": 0.8
+    },
+    {
+      "id": "N-05",
+      "category": "normal",
+      "predicted": "SCANNED",
+      "expected_level": "LOW",
+      "got_level": "LOW",
+      "expected_score": 0,
+      "got_score": 0,
+      "expected_rules": [],
+      "got_rules": [],
+      "ok": true,
+      "elapsed_ms": 0.4
+    },
+    {
+      "id": "N-06",
+      "category": "normal",
+      "predicted": "SCANNED",
+      "expected_level": "LOW",
+      "got_level": "LOW",
+      "expected_score": 0,
+      "got_score": 0,
+      "expected_rules": [],
+      "got_rules": [],
+      "ok": true,
+      "elapsed_ms": 0.9
+    },
+    {
+      "id": "N-07",
+      "category": "normal",
+      "predicted": "SCANNED",
+      "expected_level": "LOW",
+      "got_level": "LOW",
+      "expected_score": 0,
+      "got_score": 0,
+      "expected_rules": [],
+      "got_rules": [],
+      "ok": true,
+      "elapsed_ms": 1.0
+    },
+    {
+      "id": "N-08",
+      "category": "normal",
+      "predicted": "SCANNED",
+      "expected_level": "LOW",
+      "got_level": "LOW",
+      "expected_score": 0,
+      "got_score": 0,
+      "expected_rules": [],
+      "got_rules": [],
+      "ok": true,
+      "elapsed_ms": 0.8
+    },
+    {
+      "id": "N-09",
+      "category": "normal",
+      "predicted": "SCANNED",
+      "expected_level": "LOW",
+      "got_level": "LOW",
+      "expected_score": 10,
+      "got_score": 10,
+      "expected_rules": [
+        "R-BAIT-001"
+      ],
+      "got_rules": [
+        "R-BAIT-001"
+      ],
+      "ok": true,
+      "elapsed_ms": 0.5
+    },
+    {
+      "id": "N-10",
+      "category": "normal",
+      "predicted": "SCANNED",
+      "expected_level": "LOW",
+      "got_level": "LOW",
+      "expected_score": 0,
+      "got_score": 0,
+      "expected_rules": [],
+      "got_rules": [],
+      "ok": true,
+      "elapsed_ms": 0.8
+    },
+    {
+      "id": "X-01",
+      "category": "malformed",
+      "expected_outcome": "SKIPPED_OVERSIZE",
+      "state": "SCANNED",
+      "fail_stage": null,
+      "skipped_oversize": 1,
+      "ok": true,
+      "elapsed_ms": 405.1
+    },
+    {
+      "id": "X-02",
+      "category": "malformed",
+      "expected_outcome": "FAILED(PARSE)",
+      "state": "FAILED",
+      "fail_stage": "PARSE",
+      "skipped_oversize": 0,
+      "ok": true,
+      "elapsed_ms": 1.0
+    }
+  ]
+}
