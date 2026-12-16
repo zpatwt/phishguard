@@ -11,11 +11,24 @@
 ![Eval](https://img.shields.io/badge/eval-18%2F18%20detection-2ea44f)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey)
 
-[⚡ 快速开始](#-快速开始) · [🧭 系统架构](#-系统架构) · [📈 评测与测试](#-评测与测试) · [📚 文档](#-文档) · [🤝 贡献](#-贡献) · [English](./README.en.md)
+[⚡ 快速开始](#-快速开始) · [📸 界面预览](#-界面预览) · [📈 评测与测试](#-评测与测试) · [📚 文档](#-文档) · [🤝 贡献](#-贡献) · [English](./README.en.md)
 
 </div>
 
-PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖 **终端检测 → 告警上报 → 平台研判 → 规则运营 → 态势看板 → 防篡改审计** 的完整闭环。系统由本地客户端 Agent、服务端 API 与 Web 管理平台三部分组成，检测逻辑采用 5 维 21 条确定性规则的完全白盒评分。
+PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖 **终端检测 → 告警上报 → 平台研判 → 规则运营 → 态势看板 → 防篡改审计** 的完整闭环。系统由本地客户端 Agent、服务端 API 与 Web 管理平台三部分组成，检测逻辑采用 5 维 21 条确定性规则的完全白盒评分。架构图与详细设计见 [D3 详细设计说明书](docs/D3-详细设计说明书.md)。
+
+## 📸 界面预览
+
+<p align="center">
+  <img src="./docs/assets/screenshot-dashboard.png" alt="PhishGuard 风险态势看板" width="100%" />
+</p>
+<p align="center"><sub><b>风险态势看板</b> · 实时安全状态 · 7 日扫描 / 告警趋势 · 5 维攻击分布 · 同源钓鱼战役</sub></p>
+
+<p align="center">
+  <img src="./docs/assets/screenshot-alerts.png" alt="PhishGuard 可疑告警中心" width="100%" />
+</p>
+<p align="center"><sub><b>可疑告警中心</b> · 风险等级 / 状态 / 发件域筛选 · 命中依据与处置入口</sub></p>
+
 
 ## 📊 速览
 
@@ -57,33 +70,6 @@ PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖
 1. **原文不离端**：邮件正文、主题原文、真实明文邮箱、原始附件与文件名不离开终端，不上传、不落平台库、不写日志；
 2. **低危不露域**：低危邮件仅在终端本地按天计数，平台只接收纯数字统计，不包含任何域名；
 3. **检测全白盒**：5 维 21 条规则（`identity_auth`、`lookalike_domain`、`phishing_url`、`attachment_magic`、`blacklist_bait`）确定性加权评分，证据链可逐条追溯，无黑盒模型。
-
-## 🧭 系统架构
-
-<p align="center">
-  <img src="./docs/assets/phishguard-functional-architecture.png" alt="PhishGuard 功能架构图" width="100%" />
-</p>
-<p align="center"><sub><b>功能架构图</b> · 三类角色（员工 / 安全管理员 / 合规审计员）与公共能力</sub></p>
-
-<p align="center">
-  <img src="./docs/assets/phishguard-technical-architecture.png" alt="PhishGuard 技术架构图" width="620" />
-</p>
-<p align="center"><sub><b>技术架构图</b> · 展示层 / 接入层 / 应用层 / 数据层 / 运行环境</sub></p>
-
-**How it works：**
-
-```
-📩 邮箱 / .eml
-      │  IMAP 只读（EXAMINE + BODY.PEEK[]）/ 离线导入
-      ▼
-🖥️ 客户端 Agent ── 静态解析 → 5 维规则评分 → Egress Guard 三层安检
-      │  HTTPS · X-Agent-Token（仅脱敏指标）
-      ▼
-☁️ 管理平台 ── 告警幂等入库 → 角色裁剪 → 研判 / 申诉 / 一键拉黑 → 规则发布 → 审计哈希链
-      │  HTTPS · Bearer JWT
-      ▼
-🕵️ 审计员：审计日志 · 锚点导出 · 全链 / 锚点校验
-```
 
 ## 🏗️ 技术栈
 
@@ -247,19 +233,6 @@ PhishGuard/
 - **规则与设备管理**：管理员可查看并编辑 21 条规则与黑白名单 JSON，校验后发布新版本；查看版本历史并回滚、规则效能（P1-03）、签发/吊销设备 Token；
 - **合规审计中心**：分页查看审计日志、复制哈希、导出当前锚点、执行全链或锚点校验并展示结果。
 
-## 📸 界面预览
-
-<p align="center">
-  <img src="./docs/assets/screenshot-dashboard.png" alt="PhishGuard 风险态势看板" width="100%" />
-</p>
-<p align="center"><sub><b>风险态势看板</b> · 实时安全状态 · 7 日扫描 / 告警趋势 · 5 维攻击分布 · 同源钓鱼战役</sub></p>
-
-<p align="center">
-  <img src="./docs/assets/screenshot-alerts.png" alt="PhishGuard 可疑告警中心" width="100%" />
-</p>
-<p align="center"><sub><b>可疑告警中心</b> · 风险等级 / 状态 / 发件域筛选 · 命中依据与处置入口</sub></p>
-
-
 ## 📈 评测与测试
 
 ```bash
@@ -330,7 +303,16 @@ PhishGuard/
 
 感谢一起把 PhishGuard 做出来的伙伴（人类 + AI）：
 
-**DeepSeek** · **Gemini** · **Cindy** · **Alma** 🎉
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><img src="./docs/assets/contributors/deepseek.png" width="64" alt="DeepSeek" /><br /><sub><b>DeepSeek</b></sub></td>
+    <td align="center"><img src="./docs/assets/contributors/gemini.png" width="64" alt="Gemini" /><br /><sub><b>Gemini</b></sub></td>
+    <td align="center"><img src="./docs/assets/contributors/cindy.png" width="64" alt="Cindy" /><br /><sub><b>Cindy</b></sub></td>
+    <td align="center"><img src="./docs/assets/contributors/alma.png" width="64" alt="Alma" /><br /><sub><b>Alma</b></sub></td>
+  </tr>
+</table>
+</div>
 
 ## 📄 License
 

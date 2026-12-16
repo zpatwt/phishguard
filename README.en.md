@@ -11,13 +11,26 @@
 ![Eval](https://img.shields.io/badge/eval-18%2F18%20detection-2ea44f)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey)
 
-[⚡ Quick Start](#-quick-start) · [🧭 Architecture](#-architecture) · [📈 Evaluation](#-evaluation) · [📚 Documentation](#-documentation) · [🤝 Contributing](#-contributing) · [简体中文](./README.md)
+[⚡ Quick Start](#-quick-start) · [📸 Screenshots](#-screenshots) · [📈 Evaluation](#-evaluation) · [📚 Documentation](#-documentation) · [🤝 Contributing](#-contributing) · [简体中文](./README.md)
 
 </div>
 
-PhishGuard is an email security and anti-phishing system for enterprise mailboxes. It covers the full loop — **endpoint detection → alert reporting → platform triage → rule operations → posture dashboard → tamper-evident audit**. The system consists of a local Client Agent, a Server API and a Web management console. Detection is fully white-box: 5 dimensions, 21 deterministic rules.
+PhishGuard is an email security and anti-phishing system for enterprise mailboxes. It covers the full loop — **endpoint detection → alert reporting → platform triage → rule operations → posture dashboard → tamper-evident audit**. The system consists of a local Client Agent, a Server API and a Web management console. Detection is fully white-box: 5 dimensions, 21 deterministic rules. Architecture diagrams and detailed design: [D3 详细设计说明书](docs/D3-详细设计说明书.md).
 
 > 📖 The canonical documentation (D1–D4, contracts) is written in Chinese; see [Documentation](#-documentation).
+
+## 📸 Screenshots
+
+<p align="center">
+  <img src="./docs/assets/screenshot-dashboard.png" alt="PhishGuard security dashboard" width="100%" />
+</p>
+<p align="center"><sub><b>Security dashboard</b> · live status · 7-day scan / alert trend · 5-dimension attack distribution · campaigns</sub></p>
+
+<p align="center">
+  <img src="./docs/assets/screenshot-alerts.png" alt="PhishGuard alert center" width="100%" />
+</p>
+<p align="center"><sub><b>Alert center</b> · filter by severity / status / sender domain · evidence and disposition</sub></p>
+
 
 ## 📊 At a Glance
 
@@ -58,33 +71,6 @@ PhishGuard is an email security and anti-phishing system for enterprise mailboxe
 1. **Original email never leaves the endpoint**: body, subject, plaintext addresses, raw attachments and filenames never leave the endpoint — not uploaded, not stored in the platform DB, not logged;
 2. **Low-risk stays local**: low-risk mail is only counted locally per day; the platform receives numbers only, no domains;
 3. **White-box detection**: 5 dimensions × 21 rules (`identity_auth`, `lookalike_domain`, `phishing_url`, `attachment_magic`, `blacklist_bait`) — deterministic weighted scoring, evidence chain traceable rule by rule, no black-box model.
-
-## 🧭 Architecture
-
-<p align="center">
-  <img src="./docs/assets/phishguard-functional-architecture.png" alt="PhishGuard functional architecture" width="100%" />
-</p>
-<p align="center"><sub><b>Functional architecture</b> · three roles (employee / security admin / auditor) and shared capabilities</sub></p>
-
-<p align="center">
-  <img src="./docs/assets/phishguard-technical-architecture.png" alt="PhishGuard technical architecture" width="620" />
-</p>
-<p align="center"><sub><b>Technical architecture</b> · presentation / access / application / data / runtime</sub></p>
-
-**How it works:**
-
-```
-📩 Mailbox / .eml
-      │  read-only IMAP (EXAMINE + BODY.PEEK[]) / offline import
-      ▼
-🖥️ Client Agent ── static parsing → 5-dimension rule scoring → Egress Guard
-      │  HTTPS · X-Agent-Token (desensitised indicators only)
-      ▼
-☁️ Server API ── idempotent alert ingest → role-scoped triage → verdict / blocklist → rule release → audit hash chain
-      │  HTTPS · Bearer JWT
-      ▼
-🕵️ Auditor: audit logs · anchor export · full-chain / anchor verification
-```
 
 ## 🏗️ Tech Stack
 
@@ -251,7 +237,16 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md) for de
 
 Thanks to the friends (human + AI) who helped build PhishGuard:
 
-**DeepSeek** · **Gemini** · **Cindy** · **Alma** 🎉
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><img src="./docs/assets/contributors/deepseek.png" width="64" alt="DeepSeek" /><br /><sub><b>DeepSeek</b></sub></td>
+    <td align="center"><img src="./docs/assets/contributors/gemini.png" width="64" alt="Gemini" /><br /><sub><b>Gemini</b></sub></td>
+    <td align="center"><img src="./docs/assets/contributors/cindy.png" width="64" alt="Cindy" /><br /><sub><b>Cindy</b></sub></td>
+    <td align="center"><img src="./docs/assets/contributors/alma.png" width="64" alt="Alma" /><br /><sub><b>Alma</b></sub></td>
+  </tr>
+</table>
+</div>
 
 ## 📄 License
 
