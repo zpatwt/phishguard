@@ -28,11 +28,20 @@
 
 ## 2. 真实邮箱服务器 993/TLS 拨测
 
-未持有用户 QQ/163 授权码，因此只做 DNS/TCP/TLS 握手与服务器 Banner 检查，不做登录、IDLE 与 MOVE：
+未持有用户 QQ/163 授权码，因此只做 DNS/TCP/TLS 握手与服务器 Banner 检查，不做登录、IDLE 与 MOVE。
+
+2026-12-15 初测：
 
 | 服务器 | 端口 | 结果 |
 | --- | --- | --- |
 | `imap.qq.com` | 993 | TLS 握手成功；Banner 能力含 `IMAP4 IMAP4rev1 ID AUTH=PLAIN AUTH=LOGIN AUTH=XOAUTH2 NAMESPACE` |
 | `imap.163.com` | 993 | TLS 握手成功；返回 Coremail IMAP Banner |
 
-待补测项（需要用户提供授权码在系统钥匙串中配置后执行）：QQ/163 登录、登录后 `CAPABILITY` 是否含 `IDLE`/`MOVE`/`UIDPLUS`、授权码登录实际拉取与隔离表现。按 D2 约定，不支持 `IDLE` 时自动降级为 15~30 秒增量 UID 轮询。
+2026-12-16 复测（TLS 握手 + 未登录 `CAPABILITY`）：
+
+| 服务器 | 握手耗时 | CAPABILITY 关键能力 | 对 PhishGuard 的含义 |
+| --- | --- | --- | --- |
+| `imap.qq.com` | 303 ms | `IMAP4rev1 XLIST MOVE IDLE UIDPLUS …` | 支持 IDLE 推送 + UID MOVE，在线路径与本地 Dovecot 沙箱一致 |
+| `imap.163.com` | 210 ms | `IMAP4rev1 XLIST SPECIAL-USE ID LITERAL+ UIDPLUS …`（**无 IDLE / 无 MOVE**） | 按 D2 约定自动降级为 15~30 秒增量 UID 轮询；隔离走 `UID STORE \Deleted` + `UID EXPUNGE`（UIDPLUS 可用） |
+
+待补测项（需要用户提供授权码在系统钥匙串中配置后执行）：QQ/163 登录、授权码登录实际拉取与隔离表现。

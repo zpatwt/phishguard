@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python · contracts / tests / evaluation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install packages (editable)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ./client-agent -e ./server-api
+
+      - name: Generate evaluation dataset
+        run: python sandbox-eval/generate_dataset.py
+
+      - name: Contract validation
+        run: |
+          python shared/tests/validate.py
+          python shared/tests/validate_ddl.py
+          python shared/tests/validate_openapi.py
+          python sandbox-eval/generate_dataset.py --check
+
+      - name: Client tests (24)
+        working-directory: client-agent
+        run: python -m pytest -q
+
+      - name: Server tests (18)
+        working-directory: server-api
+        run: python -m pytest -q
+
+      - name: 30-email end-to-end evaluation
+        run: python sandbox-eval/run_evaluation.py --out sandbox-eval/evaluation-report.json
+
+  web:
+    name: Web · vue-tsc + vite build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web-ui/package-lock.json
+
+      - name: Build web UI
+        working-directory: web-ui
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build

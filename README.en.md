@@ -10,6 +10,7 @@
 ![pytest](https://img.shields.io/badge/pytest-42%20passed-2ea44f)
 ![Eval](https://img.shields.io/badge/eval-18%2F18%20detection-2ea44f)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey)
+[![CI](https://github.com/zpatwt/phishguard/actions/workflows/ci.yml/badge.svg)](https://github.com/zpatwt/phishguard/actions/workflows/ci.yml)
 
 [⚡ Quick Start](#-quick-start) · [📸 Screenshots](#-screenshots) · [📈 Evaluation](#-evaluation) · [📚 Documentation](#-documentation) · [🤝 Contributing](#-contributing) · [简体中文](./README.md)
 
@@ -161,6 +162,8 @@ PhishGuard/
 ├── web-ui/                    # Vue 3 + TypeScript + Vite console
 ├── shared/                    # frozen contracts (schemas · rules.json · openapi.yaml · ddl · docs · validate scripts)
 ├── sandbox-eval/              # 30-email evaluation set · Dovecot sandbox · end-to-end evaluation
+├── Makefile                   # make help / validate / test / eval / run
+├── .github/workflows/ci.yml   # CI: contracts + pytest + evaluation + web build
 ├── scripts/                   # start-dev.sh · render_whiteboard.py
 └── docs/                      # D1–D4 docs · assets (architecture diagrams, screenshots)
 ```
@@ -181,6 +184,8 @@ PhishGuard/
 # 3) 30-email end-to-end evaluation
 .venv/bin/python sandbox-eval/run_evaluation.py --out sandbox-eval/evaluation-report.json
 ```
+
+Or use the Makefile: `make validate` · `make test` · `make eval` · `make run` · `make help` for all targets.
 
 Results (rule pack `v1.0.0`, 30 emails = 18 malicious + 10 normal + 2 malformed):
 
@@ -206,7 +211,7 @@ See [`docs/D4-测试报告.md`](docs/D4-测试报告.md) for the full test repor
 
 - **Real mailbox online verification**: no real QQ/163 credentials configured; covered by the local Dovecot sandbox (9/9 smoke) and a 993/TLS handshake probe instead;
 - **Evaluation path**: the 30 emails run through the client's offline `scan_bytes` pipeline, not fetched via IMAP after Dovecot delivery (the online path is covered separately by the sandbox smoke test);
-- **Frontend bundle**: main chunk ~1.6 MB (gzip ~519 KB); route-level code splitting / on-demand ECharts are possible improvements;
+- **Frontend bundle (addressed)**: route-level code splitting + on-demand ECharts (`echarts` / `zrender` split chunks) — main chunk 344.75 kB (gzip 111.07 kB), no >500 kB warning from `vite build`;
 - **Dependency note**: one Starlette deprecation warning about `httpx` in server tests, harmless;
 - **Rule weight calibration**: `v1.0.0` meets all expectations on the 30-email set; re-check rule efficacy when expanding the evaluation set.
 

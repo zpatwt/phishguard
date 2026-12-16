@@ -10,6 +10,7 @@
 ![pytest](https://img.shields.io/badge/pytest-42%20passed-2ea44f)
 ![Eval](https://img.shields.io/badge/eval-18%2F18%20detection-2ea44f)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey)
+[![CI](https://github.com/zpatwt/phishguard/actions/workflows/ci.yml/badge.svg)](https://github.com/zpatwt/phishguard/actions/workflows/ci.yml)
 
 [⚡ 快速开始](#-快速开始) · [📸 界面预览](#-界面预览) · [📈 评测与测试](#-评测与测试) · [📚 文档](#-文档) · [🤝 贡献](#-贡献) · [English](./README.en.md)
 
@@ -178,6 +179,8 @@ PhishGuard/
 │   ├── api-contract.md · rbac.md · state-machine.md · dirty-data.md
 │   └── tests/                 # validate.py 等契约门禁
 ├── sandbox-eval/              # 30 封标准评测集 · Dovecot 沙箱 · 端到端评测
+├── Makefile                   # make help / validate / test / eval / run
+├── .github/workflows/ci.yml   # CI：契约校验 + pytest + 评测 + 前端构建
 ├── scripts/
 │   ├── start-dev.sh           # 一键启动
 │   └── render_whiteboard.py   # .whiteboard → SVG 渲染器
@@ -250,6 +253,8 @@ PhishGuard/
 .venv/bin/python sandbox-eval/run_evaluation.py --out sandbox-eval/evaluation-report.json
 ```
 
+也可用 Makefile 一条命令跑：`make validate`（契约校验）· `make test`（校验 + 42 项 pytest）· `make eval`（30 封评测）· `make run`（一键启动）· `make help` 看全部。
+
 当前评测结果（规则包 `v1.0.0`，30 封 = 18 恶意 + 10 正常 + 2 畸形）：
 
 | 指标 | 结果 |
@@ -274,7 +279,7 @@ PhishGuard/
 
 - **真实邮箱在线验收**：未配置真实 QQ/163 授权码，当前以本地 Dovecot 沙箱（9/9 冒烟）与 993/TLS 握手探测替代，演示前可补测；
 - **评测集运行路径**：30 封样本走客户端 `scan_bytes` 离线流水线，未逐封经 Dovecot 投递后 IMAP 拉取（在线协议路径由沙箱冒烟单独覆盖）；
-- **前端包体积**：主包约 1.6 MB（gzip ~519 KB），后续可做路由懒加载与 ECharts 按需引入；
+- **前端包体积（已优化）**：路由懒加载 + ECharts 按需引入（`echarts` / `zrender` 独立 chunk）——主包 344.75 kB（gzip 111.07 kB），最大 chunk 344.75 kB，`vue-tsc` + `vite build` 已无 >500 kB 警告；
 - **依赖提示**：服务端测试有 1 条 Starlette 关于 `httpx` 的弃用警告，不影响结果；
 - **规则权重校准**：30 封样本上 `v1.0.0` 规则包全部符合预期，未调权重；扩展评测集后可结合规则效能数据复核。
 
