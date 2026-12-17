@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PhishGuard 标准评测集生成器（≥30 封：18 恶意 + 10 正常 + 2 畸形/边界）。
+"""PhishGuard 标准评测集生成器（32 封：20 恶意 + 10 正常 + 2 畸形/边界）。
 
 用法：
     python3 sandbox-eval/generate_dataset.py            # 生成全部样本与 manifest.json
@@ -120,6 +120,12 @@ HTML_ATTACH = b'<!DOCTYPE html><html><body><form action="https://evil.example/lo
 BROKEN_ZIP = b"PK\x03\x04" + b"\x14\x00\x00\x00\x08\x00" + bytes(range(64)) * 2  # 无中央目录
 
 PASS_AUTH = "mx.corp-finance.com; spf=pass dkim=pass dmarc=pass"
+
+# ---- 黑名单维度（R-BL-001 / R-BL-002）专用：由 run_evaluation.py / 测试把下面两个值
+# 注入评测用规则包的 blacklists；shared/rules.json 的默认 blacklists 仍为空表。
+BL_MARKER = b"PHISHGUARD-BLACKLIST-MARKER-ONLY-FOR-R-BL-001"
+BL_ATTACHMENT_SHA256 = hashlib.sha256(BL_MARKER).hexdigest()
+BL_SENDER_DOMAIN = "blocked-partner.xyz"
 
 
 def build_samples(rules_pkg: dict, include_oversize: bool = True) -> list[dict]:
@@ -404,6 +410,27 @@ def build_samples(rules_pkg: dict, include_oversize: bool = True) -> list[dict]:
         "note": "中央目录无法读取时该封转 FAILED，不命中 R-ATT-003",
     })
 
+    # ================= 黑名单维度 2 封（R-BL-001 / R-BL-002）================
+    # 两封只在 run_evaluation.py / pytest 注入的评测规则包下命中；其余 30 封的
+    # 发件域与附件均不在该黑名单中，预期结果不受影响。
+    add("BL-01", "malicious", "blacklist/BL-01-attachment-sha256.eml", make_mail(
+        from_name="Partner Docs", from_addr="docs@partner-docs-top.example",
+        to_addr="employee@corp-finance.com",
+        subject="合作文件送达",
+        text="请查收本次合作文件。",
+        return_path="docs@partner-docs-top.example", auth_headers=[PASS_AUTH],
+        attachments=[{"filename": "agreement.pdf", "content": BL_MARKER,
+                      "maintype": "application", "subtype": "pdf"}],
+    ), ["R-BL-001"], "附件 SHA256 精确命中平台黑名单（仅注入 blacklists.attachment_sha256 后命中）")
+
+    add("BL-02", "malicious", "blacklist/BL-02-sender-domain.eml", make_mail(
+        from_name="Partner Notices", from_addr=f"notify@{BL_SENDER_DOMAIN}",
+        to_addr="employee@corp-finance.com",
+        subject="合作通知",
+        text="请查收本次合作通知。",
+        return_path=f"notify@{BL_SENDER_DOMAIN}", auth_headers=[PASS_AUTH],
+    ), ["R-BL-002"], "发件注册域精确命中平台黑名单（仅注入 blacklists.sender_domains 后命中）")
+
     return S
 
 
@@ -425,7 +452,15 @@ def write_samples(samples: list[dict]) -> dict:
         "schema_version": "1.0",
         "rules_version": load_rules().get("version", "v1.0.0"),
         "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
-        "notes": "由 sandbox-eval/generate_dataset.py 生成；预期规则与分数按 shared/rules.json v1.0.0 权重/底线计算；样本 .eml 不提交 Git。",
+        "notes": (
+            "由 sandbox-eval/generate_dataset.py 生成；预期规则与分数按 shared/rules.json v1.0.0 权重/底线计算；"
+            "BL-01 / BL-02 需 run_evaluation.py 注入的评测用 blacklists 才命中（shared/rules.json 默认 blacklists 为空表）；"
+            "样本 .eml 不提交 Git。"
+        ),
+        "blacklists": {
+            "sender_domains": [BL_SENDER_DOMAIN],
+            "attachment_sha256": [BL_ATTACHMENT_SHA256],
+        },
         "counts": {**counts, "total": len(manifest_samples)},
         "samples": manifest_samples,
     }
@@ -454,11 +489,24 @@ def check_manifest(rules_pkg: dict) -> dict:
         path = OUT_DIR / sample["file"]
         if path.exists():
             assert hashlib.sha256(path.read_bytes()).hexdigest() == sample["sha256"], sample["id"]
-    # 恶意样本规则覆盖：四类攻击各至少 3 封
+    # 恶意样本规则覆盖：四类攻击各至少 3 封，黑名单维度各至少 1 封
     malicious = [x for x in manifest["samples"] if x["category"] == "malicious"]
+
     def count_with(prefix: str) -> int:
         return sum(1 for x in malicious if any(r.startswith(prefix) for r in x["expected"]["rules"]))
+
     assert count_with("R-AUTH") >= 3 and count_with("R-DOM") >= 3 and count_with("R-URL") >= 3 and count_with("R-ATT") >= 3
+    assert count_with("R-BL-001") >= 1 and count_with("R-BL-002") >= 1, "缺少黑名单规则样本（BL-01 / BL-02）"
+    # 规则覆盖 21/21：manifest 预期规则合集必须包含规则包里的每一条
+    covered = {r for x in manifest["samples"] for r in (x["expected"].get("rules") or [])}
+    all_ids = [r["id"] for r in rules_pkg["rules"]]
+    missing = [rid for rid in all_ids if rid not in covered]
+    assert missing == [], f"manifest 未覆盖的规则: {missing}"
+    # 黑名单只能影响 BL-* 样本，既有 30 封的预期不得被黑名单污染
+    for x in manifest["samples"]:
+        if x["id"].startswith("BL-"):
+            continue
+        assert not any(r.startswith("R-BL-") for r in (x["expected"].get("rules") or [])), x["id"]
     return manifest
 
 

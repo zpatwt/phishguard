@@ -1,4 +1,4 @@
-"""30 封标准评测集：预期规则、权重、底线、风险分与等级一致性。"""
+"""32 封标准评测集：预期规则、权重、底线、风险分与等级一致性。"""
 from __future__ import annotations
 
 import time
@@ -8,19 +8,23 @@ import pytest
 
 from phishguard.pipeline import scan_bytes
 
+from test_rule_coverage import _blacklist_pkg
+
+
 
 def test_dataset_counts(manifest):
     c = manifest["counts"]
-    assert c["malicious"] == 18 and c["normal"] == 10 and c["malformed"] == 2 and c["total"] == 30
-
+    assert c["malicious"] == 20 and c["normal"] == 10 and c["malformed"] == 2 and c["total"] == 32
 
 @pytest.mark.parametrize("category", ["malicious", "normal"])
 def test_rules_scores_match_manifest(manifest, rules_pkg, category):
     samples = [s for s in manifest["samples"] if s["category"] == category]
+    # 黑名单规则（R-BL-*）需带 blacklists 的规则包才能命中，评测期在内存注入
+    pkg = _blacklist_pkg(rules_pkg, sha=True, sender=True)
     for s in samples:
         raw = (Path(__file__).resolve().parents[2] / "sandbox-eval" / "dataset" / s["file"]).read_bytes()
         t0 = time.perf_counter()
-        out = scan_bytes(raw, rules_pkg)
+        out = scan_bytes(raw, pkg)
         elapsed = time.perf_counter() - t0
         assert elapsed < 10.0, f"{s['id']} 超时 {elapsed:.2f}s"
         exp = s["expected"]
@@ -39,9 +43,10 @@ def test_rules_scores_match_manifest(manifest, rules_pkg, category):
 
 
 def test_malicious_egress_all_pass(manifest, rules_pkg):
+    pkg = _blacklist_pkg(rules_pkg, sha=True, sender=True)
     for s in [x for x in manifest["samples"] if x["category"] == "malicious"]:
         raw = (Path(__file__).resolve().parents[2] / "sandbox-eval" / "dataset" / s["file"]).read_bytes()
-        out = scan_bytes(raw, rules_pkg)
+        out = scan_bytes(raw, pkg)
         assert out.egress is not None and out.egress.allowed, f"{s['id']} 被安检误拦: {out.egress}"
 
 

@@ -1,18 +1,50 @@
-"""PhishGuard 客户端命令行：scan / import / lookup / sync-rules / deliver / daily。"""
+"""PhishGuard 客户端命令行。
+
+无参数运行 `phishguard` → 交互面板（仅 TTY）；非 TTY 打印 usage 直接退出，不挂脚本。
+子命令：init / doctor / scan / import / lookup / sync-rules / deliver / daily。
+"""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
+from typing import Any
 
+from . import config as cfgmod
+from . import doctor as doctormod
+from . import tui
 from .egress import check_template
 from .pipeline import DEFAULT_CLIENT_ID, scan_eml_file
 from .rules_engine import load_rules
 from .store import LocalStore
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+VERSION = "1.0.0"
+
+EXAMPLES = """\
+示例：
+  phishguard                              无参数 → 交互面板（脚本/管道下自动打印用法）
+  phishguard init                         交互向导写 ~/.phishguard/config.json
+  phishguard init --server http://127.0.0.1:8000 --client-id pg-dev-7a3b9c12 --token <Token>
+  phishguard doctor                       体检配置 / DB / 服务端 / Token / 规则 / 队列
+  phishguard scan mail.eml                扫描单封 .eml，只输出评分摘要（不落库）
+  phishguard import inbox/ --recursive    导入目录下全部 .eml 到本地队列
+  phishguard lookup PG-7A3B-20261215-0042 按本机定位号反查证据链
+  phishguard sync-rules                   条件拉取规则包（304 时不变更）
+  phishguard deliver                      补报本地 QUEUED 脱敏告警
+  phishguard daily                        上报本地每日扫描计数
+"""
+
+
+class CliError(Exception):
+    """命令行可预期错误：带人话提示与退出码，不打堆栈。"""
+
+    def __init__(self, message: str, code: int = 2):
+        super().__init__(message)
+        self.code = code
 
 
 def _print(obj) -> None:
@@ -36,13 +68,42 @@ def _rule_summary(outcome) -> dict:
     }
 
 
+# --------------------------------------------------------------------------
+# 取值：命令行显式参数 > 环境变量 > 配置文件 > 默认值
+# --------------------------------------------------------------------------
+def _db(args) -> str:
+    return cfgmod.resolve_db(getattr(args, "db", None))
+
+
+def _server(args) -> str | None:
+    return cfgmod.resolve_server(getattr(args, "server", None))
+
+
+def _token(args) -> str | None:
+    return cfgmod.resolve_token(getattr(args, "token", None))
+
+
+def _client_id(args) -> str:
+    return cfgmod.resolve_client_id(getattr(args, "client_id", None), default=DEFAULT_CLIENT_ID) or DEFAULT_CLIENT_ID
+
+
+def _need(value: str | None, what: str, hint: str) -> str:
+    if not value:
+        raise CliError(f"缺少{what}。{hint}", 2)
+    return value
+
+
+# --------------------------------------------------------------------------
+# 子命令
+# --------------------------------------------------------------------------
 def cmd_scan(args) -> int:
     rules = load_rules(args.rules)
     p = Path(args.path)
     if not p.exists():
-        print(f"文件不存在: {p}", file=sys.stderr)
-        return 2
-    out = scan_eml_file(str(p), rules, client_id=args.client_id)
+        raise CliError(f"文件不存在: {p}（检查路径，或先运行生成评测集的命令）", 2)
+    if not p.is_file():
+        raise CliError(f"不是文件: {p}（scan 只扫单封 .eml，批量请用 import）", 2)
+    out = scan_eml_file(str(p), rules, client_id=_client_id(args))
     _print(_rule_summary(out))
     return 0
 
@@ -55,35 +116,44 @@ def _collect_eml(paths: list[str], recursive: bool) -> list[Path]:
             it = p.rglob("*.eml") if recursive else p.glob("*.eml")
             files.extend(sorted(it))
         else:
+            if not p.exists():
+                raise CliError(f"路径不存在: {p}（批量导入请传文件或目录）", 2)
             files.append(p)
     return files
 
 
 def cmd_import(args) -> int:
-    store = LocalStore(args.db)
+    db = _db(args)
+    store = LocalStore(db)
     try:
         found = _collect_eml(args.paths, args.recursive)
+        if not found:
+            print(f"没有找到 .eml 文件（{', '.join(args.paths)}）；加 --recursive 可递归子目录", file=sys.stderr)
+            return 1
         results = []
         for f in found:
             try:
-                res = store.process_file(f, account_alias=args.account, client_id=args.client_id,
-                                         ingest_source="eml_import")
+                res = store.process_file(
+                    f, account_alias=args.account, client_id=_client_id(args), ingest_source="eml_import",
+                )
             except Exception as exc:  # noqa: BLE001
                 res = {"file": str(f), "state": "FAILED", "error": f"{type(exc).__name__}: {exc}"}
             results.append(res)
-        _print({"total": len(results), "results": results})
+        _print({"total": len(results), "db": db, "results": results})
     finally:
         store.close()
     return 0
 
 
 def cmd_lookup(args) -> int:
-    store = LocalStore(args.db)
+    db = _db(args)
+    store = LocalStore(db)
     try:
         row = store.lookup(args.local_case_id)
         if row is None:
-            print("未找到本机定位号记录", file=sys.stderr)
-            return 1
+            raise CliError(
+                f"未找到本机定位号 {args.local_case_id}（库 {db}）；"
+                "确认定位号来自 `import`/`scan` 的输出，或检查 --db", 1)
         # 解析证据 JSON 供显示
         try:
             row["evidences"] = json.loads(row.pop("evidences_json") or "[]")
@@ -95,29 +165,34 @@ def cmd_lookup(args) -> int:
     return 0
 
 
-def _server_url(s: str) -> str:
-    return s.rstrip("/")
-
-
 def cmd_sync_rules(args) -> int:
     import httpx
     from jsonschema import Draft202012Validator, FormatChecker
 
-    store = LocalStore(args.db)
+    server = _need(_server(args), "服务端地址", "运行 `phishguard init`，或加 --server http://127.0.0.1:8000")
+    token = _need(_token(args), "Token", "运行 `phishguard init`，或加 --token <Agent Token>")
+    db = _db(args)
+
+    store = LocalStore(db)
     try:
-        headers = {"X-Agent-Token": args.token}
+        headers = {"X-Agent-Token": token}
         cached = store.conn.execute("SELECT version, sha256, etag FROM rule_cache WHERE id=1").fetchone()
         if cached:
             headers["If-None-Match"] = cached["etag"] or f'"{cached["version"]}"'
-        r = httpx.get(f"{_server_url(args.server)}/api/v1/rules/latest", headers=headers, timeout=15.0)
+        r = httpx.get(f"{server}/api/v1/rules/latest", headers=headers, timeout=15.0)
         if r.status_code == 304:
-            print(json.dumps({"result": "not_modified", "version": cached["version"] if cached else None}, ensure_ascii=False))
+            print(json.dumps({"result": "not_modified", "version": cached["version"] if cached else None},
+                             ensure_ascii=False))
             return 0
+        if r.status_code in (401, 403):
+            print(f"规则同步被拒绝（HTTP {r.status_code}）：Token 可能已吊销或账号已停用", file=sys.stderr)
+            return 1
         if r.status_code != 200:
             print(f"规则同步失败: HTTP {r.status_code} {r.text[:200]}", file=sys.stderr)
             return 1
         pkg = r.json()
-        schema = json.loads((REPO_ROOT / "shared" / "schemas" / "rules_package.schema.json").read_text(encoding="utf-8"))
+        schema = json.loads(
+            (REPO_ROOT / "shared" / "schemas" / "rules_package.schema.json").read_text(encoding="utf-8"))
         errs = list(Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(pkg))
         if errs:
             print(f"规则包校验失败: {errs[0].message}", file=sys.stderr)
@@ -129,10 +204,12 @@ def cmd_sync_rules(args) -> int:
             print("规则包摘要校验失败，拒绝切换", file=sys.stderr)
             return 1
         store.conn.execute(
-            "INSERT INTO rule_cache (id, version, sha256, etag, payload_json, updated_at) VALUES (1, ?, ?, ?, ?, datetime('now'))"
-            " ON CONFLICT(id) DO UPDATE SET version=excluded.version, sha256=excluded.sha256, etag=excluded.etag,"
-            " payload_json=excluded.payload_json, updated_at=excluded.updated_at",
-            (pkg["version"], calc, r.headers.get("ETag") or f'"{pkg["version"]}"', json.dumps(pkg, ensure_ascii=False)),
+            "INSERT INTO rule_cache (id, version, sha256, etag, payload_json, updated_at)"
+            " VALUES (1, ?, ?, ?, ?, datetime('now'))"
+            " ON CONFLICT(id) DO UPDATE SET version=excluded.version, sha256=excluded.sha256,"
+            " etag=excluded.etag, payload_json=excluded.payload_json, updated_at=excluded.updated_at",
+            (pkg["version"], calc, r.headers.get("ETag") or f'"{pkg["version"]}"',
+             json.dumps(pkg, ensure_ascii=False)),
         )
         store.conn.commit()
         print(json.dumps({"result": "updated", "version": pkg["version"], "sha256": calc}, ensure_ascii=False))
@@ -144,7 +221,11 @@ def cmd_sync_rules(args) -> int:
 def cmd_deliver(args) -> int:
     import httpx
 
-    store = LocalStore(args.db)
+    server = _need(_server(args), "服务端地址", "运行 `phishguard init`，或加 --server http://127.0.0.1:8000")
+    token = _need(_token(args), "Token", "运行 `phishguard init`，或加 --token <Agent Token>")
+    db = _db(args)
+
+    store = LocalStore(db)
     try:
         queued = store.list_queued()
         sent = 0
@@ -153,8 +234,8 @@ def cmd_deliver(args) -> int:
             if not payload:
                 continue
             r = httpx.post(
-                f"{_server_url(args.server)}/api/v1/alerts",
-                headers={"X-Agent-Token": args.token},
+                f"{server}/api/v1/alerts",
+                headers={"X-Agent-Token": token},
                 json=payload,
                 timeout=15.0,
             )
@@ -179,14 +260,18 @@ def cmd_deliver(args) -> int:
 def cmd_daily(args) -> int:
     import httpx
 
-    store = LocalStore(args.db)
+    server = _need(_server(args), "服务端地址", "运行 `phishguard init`，或加 --server http://127.0.0.1:8000")
+    token = _need(_token(args), "Token", "运行 `phishguard init`，或加 --token <Agent Token>")
+    db = _db(args)
+
+    store = LocalStore(db)
     try:
         row = store.daily_counts(args.date)
         if not row:
             _print({"result": "no_counts"})
             return 0
         payload = {
-            "client_id": args.client_id,
+            "client_id": _client_id(args),
             "date": row["date"],
             "scanned_total": row["scanned_total"],
             "low": row["low"],
@@ -194,65 +279,324 @@ def cmd_daily(args) -> int:
             "high": row["high"],
         }
         r = httpx.post(
-            f"{_server_url(args.server)}/api/v1/stats/daily",
-            headers={"X-Agent-Token": args.token},
+            f"{server}/api/v1/stats/daily",
+            headers={"X-Agent-Token": token},
             json=payload,
             timeout=15.0,
         )
         if r.status_code == 200:
-            store.conn.execute("UPDATE daily_local_counts SET reported_at=datetime('now') WHERE date=?", (row["date"],))
+            store.conn.execute(
+                "UPDATE daily_local_counts SET reported_at=datetime('now') WHERE date=?", (row["date"],))
             store.conn.commit()
-        _print({"status_code": r.status_code, "response": r.json() if r.headers.get("content-type", "").startswith("application/json") else r.text})
+        _print({"status_code": r.status_code,
+                "response": r.json() if r.headers.get("content-type", "").startswith("application/json") else r.text})
         return 0 if r.status_code == 200 else 1
     finally:
         store.close()
 
 
-def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="phishguard", description="PhishGuard 本地邮件安全客户端")
-    ap.add_argument("--db", default=str(Path.home() / ".phishguard" / "phishguard.sqlite3"), help="本地 SQLite 路径")
-    sub = ap.add_subparsers(dest="cmd", required=True)
+def cmd_init(args) -> int:
+    """写 ~/.phishguard/config.json（0600）。无 Flag 时进交互向导。"""
+    cfg_path = cfgmod.default_config_path()
+    existing = cfgmod.load_config(cfg_path)
+    interactive = not any([args.server, args.client_id, args.token, args.db])
 
-    sp = sub.add_parser("scan", help="扫描单封 .eml 并输出评分摘要（不落库）")
-    sp.add_argument("path")
-    sp.add_argument("--rules", default=None)
-    sp.add_argument("--client-id", default=DEFAULT_CLIENT_ID)
+    if interactive and sys.stdin.isatty():
+        print("PhishGuard 初始化向导（回车沿用方括号里的默认值）")
+        values = dict(existing)
+        if not values.get("server_url"):
+            values["server_url"] = "http://127.0.0.1:8000"
+        if not values.get("db"):
+            values["db"] = str(cfgmod.default_db_path())
+        prompts = [
+            ("server_url", "服务端地址", values.get("server_url", "")),
+            ("client_id", "client_id（pg-dev-xxxxxxxx）", values.get("client_id", "")),
+            ("token", "设备 Token（粘贴一次，仅写入本机文件）", values.get("token", "")),
+            ("db", "本地 DB 路径", values.get("db", "")),
+        ]
+        for key, label, default in prompts:
+            shown = default if key != "token" else ("已配置（回车保留）" if default else "")
+            answer = input(f"  {label} [{shown}]: ").strip()
+            if answer:
+                values[key] = answer
+    elif interactive:
+        raise CliError(
+            "当前不是交互终端，无法运行初始化向导。请带参数运行，例如：\n"
+            "  phishguard init --server http://127.0.0.1:8000 --client-id pg-dev-xxxxxxxx --token <Token>",
+            2,
+        )
+    else:
+        values = dict(existing)
+        if args.server:
+            values["server_url"] = args.server
+        if args.client_id:
+            values["client_id"] = args.client_id
+        if args.token:
+            values["token"] = args.token
+        if args.db:
+            values["db"] = args.db
+
+    if not values.get("server_url"):
+        raise CliError("没有 server URL。加 --server http://127.0.0.1:8000 后重试", 2)
+    path = cfgmod.save_config(values, cfg_path)
+    print(f"已写入配置: {path}（权限 600）")
+    print(f"  server_url : {values.get('server_url')}")
+    print(f"  client_id  : {values.get('client_id') or '（未设置）'}")
+    print(f"  token      : {'已设置' if values.get('token') else '（未设置）'}")
+    print(f"  db         : {values.get('db')}")
+    print("接下来：phishguard doctor 体检，然后 import / scan 均可省略 --db/--server/--token。")
+    return 0
+
+
+def _render_checks(checks: list[doctormod.Check], out=None) -> None:
+    out = out or sys.stdout
+    icons = {doctormod.PASS: "✓", doctormod.WARN: "!", doctormod.FAIL: "✗"}
+    print("PhishGuard doctor 体检结果：", file=out)
+    for c in checks:
+        print(f"  {icons.get(c.status, '-')} [{c.status}] {c.name}: {c.detail}", file=out)
+    failed = [c for c in checks if c.status == doctormod.FAIL]
+    warn = [c for c in checks if c.status == doctormod.WARN]
+    if failed:
+        print(f"\n有 {len(failed)} 项失败：先按上面提示处理，再跑一次 `phishguard doctor`。", file=out)
+    elif warn:
+        print(f"\n全部通过，但有 {len(warn)} 项提醒（不阻塞使用）。", file=out)
+    else:
+        print("\n全部通过，可以开始 scan / import。", file=out)
+
+
+def cmd_doctor(args) -> int:
+    cfg_path = cfgmod.default_config_path()
+    cfg = cfgmod.load_config(cfg_path)
+    checks, code = doctormod.run_doctor(
+        cfg=cfg,
+        cfg_path=cfg_path,
+        db_path=Path(_db(args)),
+        server=_server(args),
+        token=_token(args),
+    )
+    if args.json:
+        _print({"ok": code == 0, "checks": [c.as_dict() for c in checks]})
+    else:
+        _render_checks(checks)
+    return code
+
+
+# --------------------------------------------------------------------------
+# 交互面板（AC-C1）
+# --------------------------------------------------------------------------
+def _pending_queue(db: str) -> int:
+    try:
+        if not Path(db).exists():
+            return 0
+        store = LocalStore(db)
+        try:
+            rows = store.list_queued()
+        finally:
+            store.close()
+        return len(rows)
+    except Exception:  # noqa: BLE001 面板状态条不能因为库坏了挂掉
+        return 0
+
+
+def _status(db: str) -> dict:
+    version = None
+    try:
+        if Path(db).exists():
+            store = LocalStore(db)
+            try:
+                row = store.conn.execute("SELECT version FROM rule_cache WHERE id=1").fetchone()
+                version = row["version"] if row else None
+            finally:
+                store.close()
+    except Exception:  # noqa: BLE001
+        version = None
+    return {
+        "server": cfgmod.resolve_server(),
+        "rules_version": version,
+        "queued": _pending_queue(db),
+        "db": db,
+    }
+
+
+def _panel_actions(args, db: str, parser: argparse.ArgumentParser) -> dict[str, Any]:
+    def a_scan() -> int:
+        path = input("要扫描的 .eml 路径: ").strip()
+        if not path:
+            print("已取消（没填路径）。")
+            return 0
+        return main(["scan", path, *(["--db", db] if db else [])])
+
+    def a_import() -> int:
+        path = input("要导入的 .eml 路径或目录: ").strip()
+        if not path:
+            print("已取消（没填路径）。")
+            return 0
+        recursive = input("递归子目录？[y/N]: ").strip().lower() in ("y", "yes")
+        argv = ["import", path, "--db", db]
+        if recursive:
+            argv.append("--recursive")
+        return main(argv)
+
+    def a_pending() -> int:
+        _print({"queued": _pending_queue(db), "db": db, "hint": "运行 `deliver` 补报"})
+        return 0
+
+    def a_rules() -> int:
+        return main(["sync-rules"])
+
+    def a_doctor() -> int:
+        return main(["doctor"])
+
+    def a_help() -> int:
+        parser.print_help()
+        return 0
+
+    return {
+        "1": a_scan, "scan": a_scan,
+        "2": a_import, "import": a_import,
+        "3": a_pending, "pending": a_pending, "待报": a_pending,
+        "4": a_rules, "sync-rules": a_rules,
+        "5": a_doctor, "doctor": a_doctor,
+        "6": a_help,
+    }
+
+
+def run_interactive(args, parser: argparse.ArgumentParser) -> int:
+    db = _db(args)
+    return tui.run_panel(
+        status_provider=lambda: _status(db),
+        actions=_panel_actions(args, db, parser),
+    )
+
+
+# --------------------------------------------------------------------------
+# 参数解析
+# --------------------------------------------------------------------------
+def _add_common(sp: argparse.ArgumentParser, *, db: bool = True) -> None:
+    if db:
+        sp.add_argument("--db", default=None,
+                        help=f"本地 SQLite 路径（缺省读配置文件，再缺省 {cfgmod.default_db_path()}）")
+
+
+def _add_agent(sp: argparse.ArgumentParser) -> None:
+    sp.add_argument("--server", default=None, help="服务端地址（缺省读配置文件 / PHISHGUARD_SERVER_URL）")
+    sp.add_argument("--token", default=None, help="Agent Token（缺省读配置文件 / PHISHGUARD_TOKEN）")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        prog="phishguard",
+        description="PhishGuard 本地邮件安全客户端",
+        epilog=EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    ap.add_argument("--version", "-V", action="version", version=f"phishguard {VERSION}")
+    ap.add_argument("--db", default=None,
+                    help=f"本地 SQLite 路径（缺省读配置文件，再缺省 {cfgmod.default_db_path()}）")
+    sub = ap.add_subparsers(dest="cmd", metavar="<子命令>")
+
+    ip = sub.add_parser(
+        "init", help="写配置文件 ~/.phishguard/config.json（交互向导 / 参数二选一）",
+        description="初始化本机配置。无参数且在 TTY 下进入交互向导，也支持全用 flag 非交互写入。",
+        epilog=EXAMPLES, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ip.add_argument("--server", default=None, help="服务端地址，如 http://127.0.0.1:8000")
+    ip.add_argument("--client-id", default=None, help="设备 client_id（pg-dev-xxxxxxxx）")
+    ip.add_argument("--token", default=None, help="设备 Token（只写入本机配置，权限 600）")
+    _add_common(ip)
+    ip.set_defaults(func=cmd_init)
+
+    dp = sub.add_parser(
+        "doctor", help="体检配置 / DB / 服务端 / Token / 规则版本 / 待报队列",
+        description="逐项体检并给出人话结论；全部通过退出码 0，有失败退出码 1。",
+        epilog=EXAMPLES, formatter_class=argparse.RawDescriptionHelpFormatter)
+    dp.add_argument("--json", action="store_true", help="输出 JSON（便于脚本消费）")
+    _add_agent(dp)
+    _add_common(dp)
+    dp.set_defaults(func=cmd_doctor)
+
+    sp = sub.add_parser(
+        "scan", help="扫描单封 .eml 并输出评分摘要（不落库）",
+        description="只解析与评分单封 .eml，不写库、不联网。",
+        epilog=EXAMPLES, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sp.add_argument("path", help=".eml 文件路径")
+    sp.add_argument("--rules", default=None, help="规则包路径（缺省 shared/rules.json）")
+    sp.add_argument("--client-id", default=None, help=f"设备 client_id（缺省 {DEFAULT_CLIENT_ID}）")
+    _add_common(sp)
     sp.set_defaults(func=cmd_scan)
 
-    ip = sub.add_parser("import", help="导入单封或目录 .eml 到本地队列（离线模式）")
-    ip.add_argument("paths", nargs="+")
-    ip.add_argument("--recursive", action="store_true")
-    ip.add_argument("--account", default="local")
-    ip.add_argument("--client-id", default=DEFAULT_CLIENT_ID)
-    ip.set_defaults(func=cmd_import)
+    impp = sub.add_parser(
+        "import", help="导入单封或目录 .eml 到本地队列（离线模式）",
+        description="把 .eml 送进本地队列：中高危入待报（QUEUED），低危只累计计数，畸形记 FAILED。",
+        epilog=EXAMPLES, formatter_class=argparse.RawDescriptionHelpFormatter)
+    impp.add_argument("paths", nargs="+", help=".eml 文件或目录（可多个）")
+    impp.add_argument("--recursive", action="store_true", help="递归子目录")
+    impp.add_argument("--account", default="local", help="账号别名（仅本地记录）")
+    impp.add_argument("--client-id", default=None, help=f"设备 client_id（缺省 {DEFAULT_CLIENT_ID}）")
+    _add_common(impp)
+    impp.set_defaults(func=cmd_import)
 
-    lp = sub.add_parser("lookup", help="按本机定位号反查原信位置与本地证据链")
-    lp.add_argument("local_case_id")
+    lp = sub.add_parser(
+        "lookup", help="按本机定位号反查原信位置与本地证据链",
+        description="定位号来自 import / scan 输出（PG-XXXX-YYYYMMDD-NNNN）。",
+        epilog=EXAMPLES, formatter_class=argparse.RawDescriptionHelpFormatter)
+    lp.add_argument("local_case_id", help="本机定位号")
+    _add_common(lp)
     lp.set_defaults(func=cmd_lookup)
 
-    sr = sub.add_parser("sync-rules", help="条件拉取规则包（60 秒周期任务调用）")
-    sr.add_argument("--server", required=True)
-    sr.add_argument("--token", required=True)
+    sr = sub.add_parser(
+        "sync-rules", help="条件拉取规则包（60 秒周期任务调用）",
+        description="带 If-None-Match 条件拉取规则包：304 不变更，200 且校验通过后切换。",
+        epilog=EXAMPLES, formatter_class=argparse.RawDescriptionHelpFormatter)
+    _add_agent(sr)
+    _add_common(sr)
     sr.set_defaults(func=cmd_sync_rules)
 
-    dl = sub.add_parser("deliver", help="补报本地待报（QUEUED）脱敏告警")
-    dl.add_argument("--server", required=True)
-    dl.add_argument("--token", required=True)
+    dl = sub.add_parser(
+        "deliver", help="补报本地待报（QUEUED）脱敏告警",
+        description="把本地 QUEUED 的脱敏告警按幂等键上报服务端，成功则标记 REPORTED。",
+        epilog=EXAMPLES, formatter_class=argparse.RawDescriptionHelpFormatter)
+    _add_agent(dl)
+    _add_common(dl)
     dl.set_defaults(func=cmd_deliver)
 
-    da = sub.add_parser("daily", help="上报本地每日扫描计数（仅数字，无域名）")
-    da.add_argument("--server", required=True)
-    da.add_argument("--token", required=True)
-    da.add_argument("--date", default=None)
-    da.add_argument("--client-id", default=DEFAULT_CLIENT_ID)
+    da = sub.add_parser(
+        "daily", help="上报本地每日扫描计数（仅数字，无域名）",
+        description="把某天的本地扫描计数（scanned_total/low/medium/high）报到服务端。",
+        epilog=EXAMPLES, formatter_class=argparse.RawDescriptionHelpFormatter)
+    da.add_argument("--date", default=None, help="日期 YYYY-MM-DD（缺省今天）")
+    da.add_argument("--client-id", default=None, help=f"设备 client_id（缺省 {DEFAULT_CLIENT_ID}）")
+    _add_agent(da)
+    _add_common(da)
     da.set_defaults(func=cmd_daily)
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = build_parser()
+    argv = list(sys.argv[1:]) if argv is None else list(argv)
+
+    # 无参数：TTY 进交互面板；非 TTY（脚本 / 管道）打印 usage 直接退出，绝不挂住。
+    if not argv:
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            return int(run_interactive(argparse.Namespace(db=None), ap) or 0)
+        ap.print_help()
+        return 0
+
     args = ap.parse_args(argv)
-    return int(args.func(args) or 0)
+    if getattr(args, "func", None) is None:
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            return int(run_interactive(args, ap) or 0)
+        ap.print_help()
+        return 0
+
+    try:
+        return int(args.func(args) or 0)
+    except CliError as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return exc.code
+    except KeyboardInterrupt:
+        print("\n已取消。", file=sys.stderr)
+        return 130
 
 
 if __name__ == "__main__":

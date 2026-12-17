@@ -1,28 +1,72 @@
 {
-  "generated_at": "2026-12-15T19:29:30+08:00",
+  "generated_at": "2026-12-17T20:02:47+08:00",
   "rules_version": "v1.0.0",
-  "samples": 30,
+  "samples": 32,
   "confusion_matrix": {
-    "TP": 18,
+    "TP": 20,
     "FN": 0,
     "FP": 0,
     "TN": 10
   },
   "detection_rate": 1.0,
   "false_positive_rate": 0.0,
-  "malicious_total": 18,
+  "malicious_total": 20,
   "normal_total": 10,
   "crashes": 0,
   "timing_ms": {
-    "mean": 15.3,
+    "mean": 13.5,
     "p50": 1.1,
-    "p95": 13.6,
-    "max": 405.1
+    "p95": 8.4,
+    "max": 382.9
+  },
+  "coverage": {
+    "triggered": 21,
+    "total": 21,
+    "missing": [],
+    "triggered_rules": [
+      "R-AUTH-001",
+      "R-AUTH-002",
+      "R-AUTH-003",
+      "R-AUTH-004",
+      "R-AUTH-005",
+      "R-DOM-001",
+      "R-DOM-002",
+      "R-DOM-003",
+      "R-URL-001",
+      "R-URL-002",
+      "R-URL-003",
+      "R-URL-004",
+      "R-URL-005",
+      "R-ATT-001",
+      "R-ATT-002",
+      "R-ATT-003",
+      "R-ATT-004",
+      "R-ATT-005",
+      "R-BL-001",
+      "R-BL-002",
+      "R-BAIT-001"
+    ]
+  },
+  "multi_rule_hits": {
+    "malicious_samples": 20,
+    "avg_rules_per_malicious": 2.35,
+    "multi_rule_samples": 15,
+    "multi_rule_ratio": 0.75
+  },
+  "blacklists_applied": {
+    "sender_domains": [
+      "blocked-partner.xyz"
+    ],
+    "attachment_sha256": [
+      "d24a3792079418a057d19c5e00ae3a50b5b61e06bfc6095f90d1501df8097f20"
+    ],
+    "note": "评测期内存注入；shared/rules.json 的默认 blacklists 保持空表"
   },
   "acceptance": {
     "malicious_detected_ge_16_of_18": true,
     "false_positive_le_1_of_10": true,
-    "crashes_eq_0": true
+    "crashes_eq_0": true,
+    "rule_coverage_21_of_21": true
   },
   "details": [
     {
@@ -44,7 +88,7 @@
         "R-AUTH-005"
       ],
       "ok": true,
-      "elapsed_ms": 13.6
+      "elapsed_ms": 12.0
     },
     {
       "id": "M-02",
@@ -63,7 +107,7 @@
         "R-AUTH-003"
       ],
       "ok": true,
-      "elapsed_ms": 1.1
+      "elapsed_ms": 1.0
     },
     {
       "id": "M-03",
@@ -84,7 +128,7 @@
         "R-AUTH-005"
       ],
       "ok": true,
-      "elapsed_ms": 0.9
+      "elapsed_ms": 1.0
     },
     {
       "id": "M-04",
@@ -122,7 +166,7 @@
         "R-BAIT-001"
       ],
       "ok": true,
-      "elapsed_ms": 0.9
+      "elapsed_ms": 0.8
     },
     {
       "id": "M-06",
@@ -160,7 +204,7 @@
         "R-URL-002"
       ],
       "ok": true,
-      "elapsed_ms": 9.4
+      "elapsed_ms": 8.4
     },
     {
       "id": "M-08",
@@ -179,7 +223,7 @@
         "R-URL-004"
       ],
       "ok": true,
-      "elapsed_ms": 1.9
+      "elapsed_ms": 1.3
     },
     {
       "id": "M-09",
@@ -198,7 +242,7 @@
         "R-BAIT-001"
       ],
       "ok": true,
-      "elapsed_ms": 1.5
+      "elapsed_ms": 1.2
     },
     {
       "id": "M-10",
@@ -215,7 +259,7 @@
         "R-ATT-001"
       ],
       "ok": true,
-      "elapsed_ms": 1.2
+      "elapsed_ms": 1.1
     },
     {
       "id": "M-11",
@@ -232,7 +276,7 @@
         "R-ATT-002"
       ],
       "ok": true,
-      "elapsed_ms": 1.2
+      "elapsed_ms": 1.1
     },
     {
       "id": "M-12",
@@ -249,7 +293,7 @@
         "R-ATT-003"
       ],
       "ok": true,
-      "elapsed_ms": 1.4
+      "elapsed_ms": 1.3
     },
     {
       "id": "M-13",
@@ -268,7 +312,7 @@
         "R-BAIT-001"
       ],
       "ok": true,
-      "elapsed_ms": 1.7
+      "elapsed_ms": 1.1
     },
     {
       "id": "M-14",
@@ -287,7 +331,7 @@
         "R-BAIT-001"
       ],
       "ok": true,
-      "elapsed_ms": 1.4
+      "elapsed_ms": 1.2
     },
     {
       "id": "M-15",
@@ -314,7 +358,7 @@
         "R-BAIT-001"
       ],
       "ok": true,
-      "elapsed_ms": 2.0
+      "elapsed_ms": 1.7
     },
     {
       "id": "M-16",
@@ -339,7 +383,7 @@
         "R-URL-004"
       ],
       "ok": true,
-      "elapsed_ms": 1.5
+      "elapsed_ms": 1.4
     },
     {
       "id": "M-17",
@@ -360,7 +404,7 @@
         "R-BAIT-001"
       ],
       "ok": true,
-      "elapsed_ms": 1.7
+      "elapsed_ms": 1.5
     },
     {
       "id": "M-18",
@@ -383,7 +427,7 @@
         "R-URL-001"
       ],
       "ok": true,
-      "elapsed_ms": 1.7
+      "elapsed_ms": 1.2
     },
     {
       "id": "N-01",
@@ -422,7 +466,7 @@
       "expected_rules": [],
       "got_rules": [],
       "ok": true,
-      "elapsed_ms": 0.8
+      "elapsed_ms": 0.7
     },
     {
       "id": "N-04",
@@ -474,7 +518,7 @@
       "expected_rules": [],
       "got_rules": [],
       "ok": true,
-      "elapsed_ms": 1.0
+      "elapsed_ms": 0.9
     },
     {
       "id": "N-08",
@@ -487,7 +531,7 @@
       "expected_rules": [],
       "got_rules": [],
       "ok": true,
-      "elapsed_ms": 0.8
+      "elapsed_ms": 0.7
     },
     {
       "id": "N-09",
@@ -504,7 +548,7 @@
         "R-BAIT-001"
       ],
       "ok": true,
-      "elapsed_ms": 0.5
+      "elapsed_ms": 0.4
     },
     {
       "id": "N-10",
@@ -517,7 +561,7 @@
       "expected_rules": [],
       "got_rules": [],
       "ok": true,
-      "elapsed_ms": 0.8
+      "elapsed_ms": 0.4
     },
     {
       "id": "X-01",
@@ -527,7 +571,7 @@
       "fail_stage": null,
       "skipped_oversize": 1,
       "ok": true,
-      "elapsed_ms": 405.1
+      "elapsed_ms": 382.9
     },
     {
       "id": "X-02",
@@ -537,7 +581,41 @@
       "fail_stage": "PARSE",
       "skipped_oversize": 0,
       "ok": true,
-      "elapsed_ms": 1.0
+      "elapsed_ms": 0.8
+    },
+    {
+      "id": "BL-01",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "HIGH",
+      "got_level": "HIGH",
+      "expected_score": 85,
+      "got_score": 85,
+      "expected_rules": [
+        "R-BL-001"
+      ],
+      "got_rules": [
+        "R-BL-001"
+      ],
+      "ok": true,
+      "elapsed_ms": 1.2
+    },
+    {
+      "id": "BL-02",
+      "category": "malicious",
+      "predicted": "QUEUED",
+      "expected_level": "HIGH",
+      "got_level": "HIGH",
+      "expected_score": 85,
+      "got_score": 85,
+      "expected_rules": [
+        "R-BL-002"
+      ],
+      "got_rules": [
+        "R-BL-002"
+      ],
+      "ok": true,
+      "elapsed_ms": 0.8
     }
   ]
 }

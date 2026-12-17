@@ -1,13 +1,21 @@
 {
   "schema_version": "1.0",
   "rules_version": "v1.0.0",
-  "generated_at": "2026-12-15T17:19:57+08:00",
-  "notes": "由 sandbox-eval/generate_dataset.py 生成；预期规则与分数按 shared/rules.json v1.0.0 权重/底线计算；样本 .eml 不提交 Git。",
+  "generated_at": "2026-12-17T19:57:20+08:00",
+  "notes": "由 sandbox-eval/generate_dataset.py 生成；预期规则与分数按 shared/rules.json v1.0.0 权重/底线计算；BL-01 / BL-02 需 run_evaluation.py 注入的评测用 blacklists 才命中（shared/rules.json 默认 blacklists 为空表）；样本 .eml 不提交 Git。",
+  "blacklists": {
+    "sender_domains": [
+      "blocked-partner.xyz"
+    ],
+    "attachment_sha256": [
+      "d24a3792079418a057d19c5e00ae3a50b5b61e06bfc6095f90d1501df8097f20"
+    ]
+  },
   "counts": {
-    "malicious": 18,
+    "malicious": 20,
     "normal": 10,
     "malformed": 2,
-    "total": 30
+    "total": 32
   },
   "samples": [
     {
@@ -125,7 +133,7 @@
       "category": "malicious",
       "file": "malicious/M-07-anchor-ip-url.eml",
       "bytes": 835,
-      "sha256": "c04fc6aa0562fbcaa2c2ca63ddba389cae3ebac40a371683d04199f36a5614da",
+      "sha256": "a82eb34b116ed6176e988cc7dad315ff896f627a1703679dbbc81a1e185cb6f8",
       "expected": {
         "rules": [
           "R-URL-001",
@@ -143,7 +151,7 @@
       "category": "malicious",
       "file": "malicious/M-08-shortlink-password.eml",
       "bytes": 995,
-      "sha256": "67634d42cfc454ffed09f21d161e3b9100f0b6c2dde9dff952047ef06f3bb9e5",
+      "sha256": "033c8a65e5f773ef9f058ec5b8a55e2b33d035c1902cb2e23c123ead59837de1",
       "expected": {
         "rules": [
           "R-URL-003",
@@ -161,7 +169,7 @@
       "category": "malicious",
       "file": "malicious/M-09-image-link.eml",
       "bytes": 830,
-      "sha256": "75c6e5a7bb16965540ec7df995a2bebf3e78029e4a075376667c858636e393f9",
+      "sha256": "f7023dcb57857c881fc1a1af1860eba0dd4bd9d8959fdd8e7395fe3cde90a38c",
       "expected": {
         "rules": [
           "R-URL-005",
@@ -179,7 +187,7 @@
       "category": "malicious",
       "file": "malicious/M-10-double-extension.eml",
       "bytes": 889,
-      "sha256": "0798589134db7920a59b336a5ba503f07fb13708fde11f75c95a970b528f0fe9",
+      "sha256": "8787419045fa8a0d1835a10d9e6a8cb8b41318414d68cac5ad790590fd3eb56c",
       "expected": {
         "rules": [
           "R-ATT-001"
@@ -196,7 +204,7 @@
       "category": "malicious",
       "file": "malicious/M-11-fake-pdf-mz.eml",
       "bytes": 912,
-      "sha256": "f11a42c1f3e1eb32bf0f30de07064fcea7d651a328437063d7c3c217a35eb939",
+      "sha256": "55920349f4d1ab29a860812388d495a2304552591fc2da47e2edc61e4a264088",
       "expected": {
         "rules": [
           "R-ATT-002"
@@ -213,7 +221,7 @@
       "category": "malicious",
       "file": "malicious/M-12-macro-docx.eml",
       "bytes": 1688,
-      "sha256": "21cb390e0541e910118681b2835197a0374ca9dc503b257043a701ad1fc4cf90",
+      "sha256": "4da55473f064c06f91c3376fdbce053f31ebe8c48896aecc7ab5cb8a39abbdd4",
       "expected": {
         "rules": [
           "R-ATT-003"
@@ -230,7 +238,7 @@
       "category": "malicious",
       "file": "malicious/M-13-html-attachment.eml",
       "bytes": 1028,
-      "sha256": "7b6349f9d5c9c0d261d1dca321a3f3d8f26bc0c71f406e1912871a13d55f07eb",
+      "sha256": "01558b98eced90deee832b1faa73089ab04000f03fb7b5cae8266251891ebf26",
       "expected": {
         "rules": [
           "R-ATT-004",
@@ -248,7 +256,7 @@
       "category": "malicious",
       "file": "malicious/M-14-rtlo-filename.eml",
       "bytes": 917,
-      "sha256": "03aa2cf1d8555e468b45687bf1cf631ca558ef191108bb7848a56569a788ebb6",
+      "sha256": "51462fd7c6cccf3d981d67521cb13f8200a65ba0c830d7772ea4cb2b474ae6ce",
       "expected": {
         "rules": [
           "R-ATT-005",
@@ -266,7 +274,7 @@
       "category": "malicious",
       "file": "malicious/M-15-combo-full.eml",
       "bytes": 1566,
-      "sha256": "51ae41c6653e7792213d8da424255e65878ae9b679cf5ba0d3489afdfa4420d7",
+      "sha256": "7d74753bc08f78159108196c991a077937cdf578663800a35ab29da455b3692c",
       "expected": {
         "rules": [
           "R-AUTH-001",
@@ -288,7 +296,7 @@
       "category": "malicious",
       "file": "malicious/M-16-combo-punycode-web.eml",
       "bytes": 1265,
-      "sha256": "5f90e0581a8dae9930d2b3a132103b0569ca1c529a67164b846b0fa8b878a9bb",
+      "sha256": "3357d7eff20b9e2100bbccff15378f05742813d92878a38de83c87336990cfbb",
       "expected": {
         "rules": [
           "R-AUTH-002",
@@ -309,7 +317,7 @@
       "category": "malicious",
       "file": "malicious/M-17-combo-attachments.eml",
       "bytes": 1959,
-      "sha256": "951b9753da1a26c9b29b328206774d4b32df5972c8d975aa417ea8b68eef8e0e",
+      "sha256": "7cf8946dbfaffadf32d9a77ed59a66cedacc378e9c8ab1cd8fae6104b080c86a",
       "expected": {
         "rules": [
           "R-ATT-001",
@@ -328,7 +336,7 @@
       "category": "malicious",
       "file": "malicious/M-18-combo-ceo.eml",
       "bytes": 901,
-      "sha256": "345484d260ac561771c63bc592004a61701d6392a76ce4bf0a9ba1b9a3df5e80",
+      "sha256": "f562300fa6813dd610a2dd67a3bc247b684188614c55e8438f361be449d267f1",
       "expected": {
         "rules": [
           "R-AUTH-004",
@@ -363,7 +371,7 @@
       "category": "normal",
       "file": "normal/N-02-marketing-tracking.eml",
       "bytes": 1270,
-      "sha256": "0447bde1a42a1f871da0e32203ee355956849eaf6e1d8660f64b25607f01f5ca",
+      "sha256": "12fe70b1d413c00e5bc40c795818b765a2fd3b206bc8060fb13c97df97b0787c",
       "expected": {
         "rules": [],
         "sum_weights": 0,
@@ -378,7 +386,7 @@
       "category": "normal",
       "file": "normal/N-03-normal-pdf.eml",
       "bytes": 941,
-      "sha256": "5303e4df542157c1041cfc6c1f23d68d34216c46ba821302563187a050420db1",
+      "sha256": "c06972fd06c35473aa07b4359fd0170a8e8fd08337e76d74c76615a308f9867e",
       "expected": {
         "rules": [],
         "sum_weights": 0,
@@ -393,7 +401,7 @@
       "category": "normal",
       "file": "normal/N-04-normal-docx.eml",
       "bytes": 1567,
-      "sha256": "e46356c1dc347a8c6352e3a447109a7225af2ad1965f580889ed11cbeedd4aea",
+      "sha256": "051389024af28e6a5f85561379dc52663e9a002241bf1ebf822e4509768ace6a",
       "expected": {
         "rules": [],
         "sum_weights": 0,
@@ -423,7 +431,7 @@
       "category": "normal",
       "file": "normal/N-06-short-domain-163.eml",
       "bytes": 1113,
-      "sha256": "35a247417f7437adfe1af1abaf60e2e55d2ef30d91a82ac7d4a1927364b60b77",
+      "sha256": "8e38fc29be264b4a623b3b9fee243383e554c4a709bd4766c696df2c37e5d038",
       "expected": {
         "rules": [],
         "sum_weights": 0,
@@ -438,7 +446,7 @@
       "category": "normal",
       "file": "normal/N-07-internal-subdomain.eml",
       "bytes": 1167,
-      "sha256": "377e340b59212ad7350ef727b04cd46d7dd7b301fdb593cb1d8e4eb991a08264",
+      "sha256": "62446f4b0326089b3862ee5a16ca11aecd732df9e098b4a31c65b6208e463929",
       "expected": {
         "rules": [],
         "sum_weights": 0,
@@ -453,7 +461,7 @@
       "category": "normal",
       "file": "normal/N-08-external-statement.eml",
       "bytes": 963,
-      "sha256": "eed91da570cbfcabf11613afb2dd177885fd94a80babc7dc531bb3cb4cb88f5c",
+      "sha256": "2543954d7c4499bf6a74fc4aab600b3186e0261b22249ec8a210751dfc46ca5f",
       "expected": {
         "rules": [],
         "sum_weights": 0,
@@ -500,7 +508,7 @@
       "category": "malformed",
       "file": "malformed/X-01-oversize.eml",
       "bytes": 37308180,
-      "sha256": "7e88a1a2a41b551e03fc189d5f4a64c4bc7bb986680564c8aa846097206bb170",
+      "sha256": "53f31c5d58cfd93ae9eecad16c60be8ae87645b5ba8c89157f2655d294f02cec",
       "expected": {
         "outcome": "SKIPPED_OVERSIZE",
         "risk_level": null,
@@ -514,7 +522,7 @@
       "category": "malformed",
       "file": "malformed/X-02-corrupt-zip.eml",
       "bytes": 1120,
-      "sha256": "cb8e9871ae5cc32651365b99b2c33be06c55a800abf7f7100fb0b74b91332c96",
+      "sha256": "64e5d145d48b2f4bfbbd3119afda1edf2df09e3d467e966cd2f7341a9e044daa",
       "expected": {
         "outcome": "FAILED(PARSE)",
         "risk_level": null,
@@ -522,6 +530,40 @@
         "note": "中央目录无法读取时该封转 FAILED，不命中 R-ATT-003"
       },
       "notes": "ZIP 中央目录损坏：不解压，单封标 FAILED(PARSE) 隔离，0 崩溃"
+    },
+    {
+      "id": "BL-01",
+      "category": "malicious",
+      "file": "blacklist/BL-01-attachment-sha256.eml",
+      "bytes": 881,
+      "sha256": "20e4c3c66e431a7e9244b67b4ccb587b15064fe16b483dfc81e2b6e8b7175bf4",
+      "expected": {
+        "rules": [
+          "R-BL-001"
+        ],
+        "sum_weights": 0,
+        "override_floor": 85,
+        "risk_score": 85,
+        "risk_level": "HIGH"
+      },
+      "notes": "附件 SHA256 精确命中平台黑名单（仅注入 blacklists.attachment_sha256 后命中）"
+    },
+    {
+      "id": "BL-02",
+      "category": "malicious",
+      "file": "blacklist/BL-02-sender-domain.eml",
+      "bytes": 454,
+      "sha256": "23f59605886feac83493483055015f4f7a3aa37d7d11f94a5c31f6a11ca8edfb",
+      "expected": {
+        "rules": [
+          "R-BL-002"
+        ],
+        "sum_weights": 0,
+        "override_floor": 85,
+        "risk_score": 85,
+        "risk_level": "HIGH"
+      },
+      "notes": "发件注册域精确命中平台黑名单（仅注入 blacklists.sender_domains 后命中）"
     }
   ]
 }
