@@ -36,8 +36,8 @@ PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖
 | 维度 | 数字 |
 | --- | --- |
 | 检测规则 | 5 维 21 条 · 全白盒确定性评分 |
-| 自动化测试 | pytest 42 项（client 24 / server 18）+ 4 个契约校验 |
-| 标准评测集 | 30 封（18 恶意 / 10 正常 / 2 畸形）· 检出 18/18 · 误报 0/10 |
+| 自动化测试 | pytest 120 项（client 101 / server 19）+ 4 个契约校验 |
+| 标准评测集 | 32 封（20 恶意 / 10 正常 / 2 畸形）· 检出 20/20 · 误报 0/10 · 规则覆盖 21/21 |
 | API | 9 组 · 15 路径 · 18 操作（OpenAPI 3.1） |
 | 数据模型 | 客户端 SQLite 8 表 · 平台 14 表（WAL） |
 | 交付 | 一条命令：`./scripts/start-dev.sh` |
@@ -59,10 +59,10 @@ PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖
 | 📍 **定位号反查** | 定位号 `PG-XXXX-YYYYMMDD-NNNN`，`phishguard lookup` 只读反查本地证据链与原始邮件位置 |
 | ⚡ **一键拉黑 & 回溯重标** | 同一事务内：写黑名单 → 发布新规则版本 → 回溯标记历史告警（P1-02） |
 | 🧩 **跨端钓鱼战役** | 按发件域 / 附件哈希 / 诱饵标签自动归并告警，统计受影响用户（P1-01） |
-| 📊 **态势看板** | 统计卡 · 7 日趋势 · 5 维攻击分布 · 跨端战役 · 规则效能（P1-03） |
+| 📊 **态势看板** | 统计卡 · 7 日趋势 · 5 维攻击分布 · 同源钓鱼战役 · 规则效能（P1-03） |
 | 🔗 **审计哈希链** | 敏感操作全量留痕，`prev_hash` 链式 SHA-256 + 锚点导出，可检测篡改 / 缺行 / 截断 / 整链重算 |
 | 👥 **三权分立 RBAC** | 员工 / 安全管理员 / 审计员，按角色裁剪数据可见范围 |
-| 🧪 **标准评测集** | 30 封 = 18 恶意 + 10 正常 + 2 畸形；当前 `v1.0.0` 规则包 TP=18、FN=0、FP=0、TN=10，检出率 100% |
+| 🧪 **标准评测集** | 32 封 = 20 恶意 + 10 正常 + 2 畸形；当前 `v1.0.0` 规则包 TP=20、FN=0、FP=0、TN=10，检出率 100%，规则覆盖 21/21 |
 | 🚀 **一键启动** | `./scripts/start-dev.sh` —— 建 venv、装包、构建前端、seed 演示数据、启动服务，访问 `http://127.0.0.1:8000` |
 | 📦 **零中间件** | 单进程 FastAPI + SQLite WAL，无 Redis / MQ / Nginx；预留 PostgreSQL / MySQL 迁移 |
 
@@ -78,7 +78,7 @@ PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖
 终端 Agent   Python 3.13 · imaplib · sqlite3 (WAL) · jsonschema · tldextract · rapidfuzz · confusable-homoglyphs
 服务端 API   FastAPI · Uvicorn · SQLite (WAL) · bcrypt · PyJWT · jsonschema
 Web 前端     Vue 3 · TypeScript · Vite 5 · Naive UI · Pinia · Vue Router · ECharts 5 · Tailwind CSS
-沙箱 / 评测  Docker Dovecot 2.4.5 · pytest 9 · 30 封标准评测集
+沙箱 / 评测  Docker Dovecot 2.4.5 · pytest 9 · 32 封标准评测集
 ```
 
 ## 🚀 快速开始
@@ -178,7 +178,7 @@ PhishGuard/
 │   ├── ddl/                   # 客户端 8 表 / 平台 14 表
 │   ├── api-contract.md · rbac.md · state-machine.md · dirty-data.md
 │   └── tests/                 # validate.py 等契约门禁
-├── sandbox-eval/              # 30 封标准评测集 · Dovecot 沙箱 · 端到端评测
+├── sandbox-eval/              # 32 封标准评测集 · Dovecot 沙箱 · 端到端评测
 ├── Makefile                   # make help / validate / test / eval / run
 ├── .github/workflows/ci.yml   # CI：契约校验 + pytest + 评测 + 前端构建
 ├── scripts/
@@ -190,13 +190,26 @@ PhishGuard/
 
 > `sandbox-eval/dataset/*.eml` 体积较大（含 26MB 超大附件样本），可由 `generate_dataset.py` 随时重建，不纳入版本库。
 
+## 🖥️ CLI 使用
+
+命令行手册见 **[`docs/CLI-使用说明.md`](docs/CLI-使用说明.md)**（安装 / `init` / 每个子命令 / 交互面板 / 退出码 / FAQ）。
+
+```bash
+.venv/bin/phishguard                  # 无参数 → 交互面板（非 TTY 下打印 usage 退出，不挂脚本）
+.venv/bin/phishguard init             # 交互向导写 ~/.phishguard/config.json（600）
+.venv/bin/phishguard doctor           # 体检：配置 / DB / 服务端 / Token / 规则版本 / 待报队列
+.venv/bin/phishguard --help           # 每个子命令 --help 都带 examples
+```
+
+`init` 之后子命令可以省略 `--db/--server/--token`（配置兜底；优先级 显式参数 > 环境变量 > 配置文件 > 默认值）。
+
 ## 🧪 客户端使用
 
 1. 登录 Web 平台，管理员或员工均可在「规则与设备管理 / 我的设备 Token」中签发设备 Token：只需填写设备备注名，`client_id` 由服务端自动生成，Token 明文仅展示一次。
 2. 生成并导入评测样本（默认 `--db` 为 `~/.phishguard/phishguard.sqlite3`）：
 
 ```bash
-.venv/bin/python sandbox-eval/generate_dataset.py          # 生成 30 封样本（含 26MB 超大附件样本）
+.venv/bin/python sandbox-eval/generate_dataset.py          # 生成 32 封样本（含 26MB 超大附件样本）
 .venv/bin/phishguard --db /tmp/pg-demo.sqlite3 import sandbox-eval/dataset --recursive --client-id <client_id>
 .venv/bin/phishguard --db /tmp/pg-demo.sqlite3 lookup PG-7A3B-20261215-0042
 .venv/bin/phishguard --db /tmp/pg-demo.sqlite3 sync-rules --server http://127.0.0.1:8000 --token <Token>
@@ -231,7 +244,7 @@ PhishGuard/
 ## 🖥️ Web 管理平台
 
 - **登录与角色守卫**：未登录跳转登录页；`/audit` 仅审计员可访问；审计员全局只读，员工不可见他人告警；
-- **风险态势看板**：统计卡片、7 日扫描/告警趋势图、5 维攻击分布图、P1-01 跨端战役列表；
+- **风险态势看板**：统计卡片、7 日扫描/告警趋势图、5 维攻击分布图、P1-01 同源钓鱼战役列表；
 - **告警中心**：风险等级 / 处置状态 / 发件域 / 回溯标记筛选与分页；详情抽屉展示脱敏元数据、证据链、附件类型与 SHA256、处置记录；员工可对本人待处置告警提交一次误报申诉，管理员可确认恶意、标记误报或一键拉黑；
 - **规则与设备管理**：管理员可查看并编辑 21 条规则与黑白名单 JSON，校验后发布新版本；查看版本历史并回滚、规则效能（P1-03）、签发/吊销设备 Token；
 - **合规审计中心**：分页查看审计日志、复制哈希、导出当前锚点、执行全链或锚点校验并展示结果。
@@ -246,27 +259,28 @@ PhishGuard/
 .venv/bin/python sandbox-eval/generate_dataset.py --check
 
 # 2) 自动化测试
-(cd client-agent && ../.venv/bin/python -m pytest -q)   # 24 passed
-(cd server-api && ../.venv/bin/python -m pytest -q)     # 18 passed
+(cd client-agent && ../.venv/bin/python -m pytest -q)   # 101 passed
+(cd server-api && ../.venv/bin/python -m pytest -q)     # 19 passed
 
-# 3) 30 封评测集端到端评测（输出混淆矩阵、检出率、误报率、P50/P95）
+# 3) 32 封评测集端到端评测（输出混淆矩阵、检出率、误报率、P50/P95、规则覆盖）
 .venv/bin/python sandbox-eval/run_evaluation.py --out sandbox-eval/evaluation-report.json
 ```
 
-也可用 Makefile 一条命令跑：`make validate`（契约校验）· `make test`（校验 + 42 项 pytest）· `make eval`（30 封评测）· `make run`（一键启动）· `make help` 看全部。
+也可用 Makefile 一条命令跑：`make validate`（契约校验）· `make test`（校验 + 120 项 pytest）· `make eval`（32 封评测）· `make run`（一键启动）· `make help` 看全部。
 
-当前评测结果（规则包 `v1.0.0`，30 封 = 18 恶意 + 10 正常 + 2 畸形）：
+当前评测结果（规则包 `v1.0.0`，32 封 = 20 恶意 + 10 正常 + 2 畸形）：
 
 | 指标 | 结果 |
 | --- | --- |
-| 混淆矩阵 | TP=18，FN=0，FP=0，TN=10 |
-| 检出率 | 18/18 = 100% |
+| 混淆矩阵 | TP=20，FN=0，FP=0，TN=10 |
+| 检出率 | 20/20 = 100% |
 | 误报率 | 0/10 = 0% |
 | 崩溃 / 超时 | 0 |
-| 单封耗时 | 均值 15.3 ms，P50 1.1 ms，P95 13.6 ms，最大 405.1 ms（26MB 超限样本） |
-| 验收项 | 恶意检出 ≥16/18 ✓；误报 ≤1/10 ✓；崩溃为 0 ✓ |
+| 单封耗时 | 均值 14.4 ms，P50 1.1 ms，P95 8.3 ms，最大 412.9 ms（26MB 超限样本） |
+| 规则覆盖 | 21/21（含 R-BL-001 / R-BL-002） |
+| 验收项 | 恶意检出 ≥16/20 ✓；误报 ≤1/10 ✓；崩溃为 0 ✓；规则覆盖 21/21 ✓ |
 
-完整测试记录、需求覆盖对照与已知限制见 [`docs/D4-测试报告.md`](docs/D4-测试报告.md)；现场演示步骤见 [`docs/D4-演示脚本.md`](docs/D4-演示脚本.md)。
+完整测试记录、需求覆盖对照与已知限制见 [`docs/D4-测试报告.md`](docs/D4-测试报告.md)；现场演示步骤见 [`docs/D4-演示脚本.md`](docs/D4-演示脚本.md)；21 条规则的正反例与评测命中见 [`docs/规则覆盖矩阵.md`](docs/规则覆盖矩阵.md)（由 `scripts/build_rule_coverage.py` 自动生成）；命令行手册见 [`docs/CLI-使用说明.md`](docs/CLI-使用说明.md)。
 
 ## 🔐 安全与数据边界
 
@@ -278,17 +292,17 @@ PhishGuard/
 ## ⚠️ 已知限制与 Roadmap
 
 - **真实邮箱在线验收**：未配置真实 QQ/163 授权码，当前以本地 Dovecot 沙箱（9/9 冒烟）与 993/TLS 握手探测替代，演示前可补测；
-- **评测集运行路径**：30 封样本走客户端 `scan_bytes` 离线流水线，未逐封经 Dovecot 投递后 IMAP 拉取（在线协议路径由沙箱冒烟单独覆盖）；
+- **评测集运行路径**：32 封样本走客户端 `scan_bytes` 离线流水线，未逐封经 Dovecot 投递后 IMAP 拉取（在线协议路径由沙箱冒烟单独覆盖）；
 - **前端包体积（已优化）**：路由懒加载 + ECharts 按需引入（`echarts` / `zrender` 独立 chunk）——主包 344.75 kB（gzip 111.07 kB），最大 chunk 344.75 kB，`vue-tsc` + `vite build` 已无 >500 kB 警告；
 - **依赖提示**：服务端测试有 1 条 Starlette 关于 `httpx` 的弃用警告，不影响结果；
-- **规则权重校准**：30 封样本上 `v1.0.0` 规则包全部符合预期，未调权重；扩展评测集后可结合规则效能数据复核。
+- **规则权重校准**：32 封样本上 `v1.0.0` 规则包全部符合预期，未调权重；扩展评测集后可结合规则效能数据复核。
 
 ## 🤝 贡献
 
 欢迎 Issue / PR！提交前请确认：
 
 1. `shared/` 契约是唯一口径 —— 改动后跑 `shared/tests/validate*.py` 与 `generate_dataset.py --check`；
-2. 回归通过 —— 两端 pytest 42 项，`run_evaluation.py` 的 TP=18 / FP=0 应保持不变；
+2. 回归通过 —— 两端 pytest 120 项，`run_evaluation.py` 的 TP=20 / FP=0 应保持不变；
 3. 启动冒烟 —— `./scripts/start-dev.sh` 能起，`http://127.0.0.1:8000` 可登录。
 
 ## 📚 文档
