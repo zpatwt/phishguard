@@ -11,7 +11,7 @@ const auth = useAuthStore()
 interface NavItem {
   path: string
   label: string
-  icon: 'dashboard' | 'alerts' | 'rules' | 'audit'
+  icon: 'dashboard' | 'alerts' | 'rules' | 'audit' | 'evaluation'
 }
 
 const navItems = computed<NavItem[]>(() => {
@@ -23,6 +23,7 @@ const navItems = computed<NavItem[]>(() => {
       label: auth.role === 'employee' ? '我的设备' : '规则与设备',
       icon: 'rules',
     },
+    { path: '/evaluation', label: '评测与覆盖', icon: 'evaluation' },
   ]
   if (auth.role === 'auditor') {
     items.push({ path: '/audit', label: '审计日志', icon: 'audit' })
@@ -161,6 +162,11 @@ function logout() {
               />
               <circle cx="14.5" cy="14.5" r="2.2" stroke="currentColor" stroke-width="1.6" />
             </svg>
+            <svg v-else-if="item.icon === 'evaluation'" class="nav-icon" viewBox="0 0 20 20" fill="none">
+              <rect x="3" y="11" width="3.2" height="6" rx="1" stroke="currentColor" stroke-width="1.6" />
+              <rect x="8.4" y="7.4" width="3.2" height="9.6" rx="1" stroke="currentColor" stroke-width="1.6" />
+              <rect x="13.8" y="3.4" width="3.2" height="13.6" rx="1" stroke="currentColor" stroke-width="1.6" />
+            </svg>
             <svg v-else class="nav-icon" viewBox="0 0 20 20" fill="none">
               <path
                 d="M6.5 8.5V6.5C6.5 4.6 8.1 3 10 3C11.9 3 13.5 4.6 13.5 6.5V8.5"
@@ -213,6 +219,11 @@ function logout() {
                   stroke-linecap="round"
                 />
                 <circle cx="14.5" cy="14.5" r="2.2" stroke="currentColor" stroke-width="1.6" />
+              </svg>
+              <svg v-else-if="item.icon === 'evaluation'" class="nav-icon" viewBox="0 0 20 20" fill="none">
+                <rect x="3" y="11" width="3.2" height="6" rx="1" stroke="currentColor" stroke-width="1.6" />
+                <rect x="8.4" y="7.4" width="3.2" height="9.6" rx="1" stroke="currentColor" stroke-width="1.6" />
+                <rect x="13.8" y="3.4" width="3.2" height="13.6" rx="1" stroke="currentColor" stroke-width="1.6" />
               </svg>
               <svg v-else class="nav-icon" viewBox="0 0 20 20" fill="none">
                 <path

@@ -11,10 +11,15 @@ const routes: RouteRecordRaw[] = [
       { path: 'dashboard', name: 'dashboard', component: () => import('../views/DashboardView.vue') },
       { path: 'alerts', name: 'alerts', component: () => import('../views/AlertsView.vue') },
       { path: 'rules', name: 'rules', component: () => import('../views/RulesView.vue') },
+      { path: 'evaluation', name: 'evaluation', component: () => import('../views/EvaluationView.vue') },
       { path: 'audit', name: 'audit', component: () => import('../views/AuditView.vue'), meta: { roles: ['auditor'] } },
+      {
+        path: ':pathMatch(.*)*',
+        name: 'not-found',
+        component: () => import('../views/NotFoundView.vue'),
+      },
     ],
   },
-  { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 ]
 
 const router = createRouter({

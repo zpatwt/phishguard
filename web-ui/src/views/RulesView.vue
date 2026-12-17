@@ -92,6 +92,17 @@ function hitScale(hits: number): string {
   return `scaleX(${ratio.toFixed(3)})`
 }
 
+/* 权重与 floor 直接取接口回传的 rule.weight / rule.floor，缺失时统一显示 — */
+function ruleWeight(r: any): string {
+  const n = Number(r?.weight)
+  return Number.isFinite(n) && r?.weight !== null && r?.weight !== undefined ? String(n) : '—'
+}
+
+function ruleFloor(r: any): string {
+  const n = Number(r?.floor)
+  return Number.isFinite(n) && r?.floor !== null && r?.floor !== undefined ? String(n) : '—'
+}
+
 async function loadRules() {
   if (isEmployee.value) return
   try {
@@ -315,8 +326,13 @@ onMounted(loadAll)
                 <span class="tag tag-info">当前版本 {{ pkg.version }}</span>
                 <span
                   class="pill mono is-copy"
+                  role="button"
+                  tabindex="0"
                   title="点击复制版本校验指纹"
+                  aria-label="复制规则版本校验指纹"
                   @click="copy(pkg.sha256, '已复制版本校验指纹')"
+                  @keydown.enter.prevent="copy(pkg.sha256, '已复制版本校验指纹')"
+                  @keydown.space.prevent="copy(pkg.sha256, '已复制版本校验指纹')"
                 >
                   校验指纹 {{ shortSha(pkg.sha256) }}
                 </span>
@@ -351,7 +367,8 @@ onMounted(loadAll)
                     <th>规则编号</th>
                     <th>规则名称</th>
                     <th>所属维度</th>
-                    <th>加分</th>
+                    <th>权重</th>
+                    <th>floor</th>
                     <th>保底分</th>
                     <th>状态</th>
                     <th>触发说明</th>
@@ -364,7 +381,8 @@ onMounted(loadAll)
                     <td class="small">
                       <span class="pill">{{ DIM_LABELS[r.dimension] || r.dimension }}</span>
                     </td>
-                    <td class="tabular">{{ r.weight }}</td>
+                    <td class="tabular">{{ ruleWeight(r) }}</td>
+                    <td class="tabular">{{ ruleFloor(r) }}</td>
                     <td class="tabular">{{ r.floor ?? '—' }}</td>
                     <td>
                       <span class="tag" :class="r.enabled ? 'tag-false_positive' : 'tag-pending'">
@@ -385,8 +403,13 @@ onMounted(loadAll)
                   v-for="d in pkg.blacklists.protected_domains"
                   :key="d"
                   class="pill mono is-copy"
+                  role="button"
+                  tabindex="0"
                   title="点击复制"
+                  :aria-label="`复制受保护域 ${d}`"
                   @click="copy(d, '已复制受保护域')"
+                  @keydown.enter.prevent="copy(d, '已复制受保护域')"
+                  @keydown.space.prevent="copy(d, '已复制受保护域')"
                 >
                   {{ d }}
                 </span>
@@ -397,8 +420,13 @@ onMounted(loadAll)
                   v-for="d in pkg.blacklists.sender_domains"
                   :key="d"
                   class="pill mono is-copy"
+                  role="button"
+                  tabindex="0"
                   title="点击复制"
+                  :aria-label="`复制黑名单域名 ${d}`"
                   @click="copy(d, '已复制黑名单域名')"
+                  @keydown.enter.prevent="copy(d, '已复制黑名单域名')"
+                  @keydown.space.prevent="copy(d, '已复制黑名单域名')"
                 >
                   {{ d }}
                 </span>
@@ -410,8 +438,13 @@ onMounted(loadAll)
                   v-for="h in pkg.blacklists.attachment_sha256"
                   :key="h"
                   class="pill mono is-copy"
+                  role="button"
+                  tabindex="0"
                   title="点击复制"
+                  :aria-label="`复制附件 SHA256 ${h}`"
                   @click="copy(h, '已复制附件 SHA256')"
+                  @keydown.enter.prevent="copy(h, '已复制附件 SHA256')"
+                  @keydown.space.prevent="copy(h, '已复制附件 SHA256')"
                 >
                   {{ h }}
                 </span>

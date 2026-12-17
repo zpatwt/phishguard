@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from . import audit as audit_mod
 from .config import (
     DEFAULT_DB_PATH,
+    EVALUATION_REPORT_PATH,
     JWT_SECRET,
     LOGIN_LOCK_SECONDS,
     LOGIN_MAX_FAILURES,
@@ -980,6 +981,23 @@ def create_app(
         seq = body.seq_id if body else None
         h = body.entry_hash if body else None
         return audit_mod.verify_chain(conn, anchor_seq=seq, anchor_hash=h)
+
+    # ================================================================== 10. 评测报告
+    @app.get("/api/v1/evaluation/report")
+    def evaluation_report(user: dict = Depends(get_current_user)):
+        """返回 sandbox-eval/evaluation-report.json 的内容；文件缺失时 available=false。"""
+        path = EVALUATION_REPORT_PATH
+        if not path.exists():
+            return {"available": False, "detail": f"评测报告不存在: {path}"}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:  # noqa: BLE001
+            return {"available": False, "detail": f"评测报告无法解析: {exc}"}
+        if not isinstance(data, dict):
+            return {"available": False, "detail": "评测报告格式异常"}
+        out = dict(data)
+        out["available"] = True
+        return out
 
     # static hosting for built web-ui (optional)
     dist = Path(__file__).resolve().parents[2] / "web-ui" / "dist"

@@ -150,7 +150,16 @@ onMounted(load)
         <span class="chain-link" aria-hidden="true"></span>
         <span class="chain-mid">加密串联（{{ total }} 条）</span>
         <span class="chain-link" aria-hidden="true"></span>
-        <span class="chain-node is-head mono" @click="copyHash(headLog.entry_hash)">
+        <span
+          class="chain-node is-head mono"
+          role="button"
+          tabindex="0"
+          title="点击复制最新 entry_hash"
+          :aria-label="`复制最新审计链摘要 ${headLog.entry_hash}`"
+          @click="copyHash(headLog.entry_hash)"
+          @keydown.enter.prevent="copyHash(headLog.entry_hash)"
+          @keydown.space.prevent="copyHash(headLog.entry_hash)"
+        >
           最新 #{{ headLog.seq_id }} · {{ shortHash(headLog.entry_hash) }}
         </span>
       </div>
@@ -239,7 +248,15 @@ onMounted(load)
                 {{ shortHash(row.prev_hash) }}
               </td>
               <td class="mono small" style="white-space: nowrap" :title="row.entry_hash">
-                <span class="hash-chip" @click="copyHash(row.entry_hash)">
+                <span
+                  class="hash-chip"
+                  role="button"
+                  tabindex="0"
+                  :aria-label="`复制序号 ${row.seq_id} 的 entry_hash`"
+                  @click="copyHash(row.entry_hash)"
+                  @keydown.enter.prevent="copyHash(row.entry_hash)"
+                  @keydown.space.prevent="copyHash(row.entry_hash)"
+                >
                   {{ shortHash(row.entry_hash) }}
                 </span>
               </td>

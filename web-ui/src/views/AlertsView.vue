@@ -60,13 +60,42 @@ const role = computed(() => auth.role)
 const page = computed(() => Math.floor(offset.value / limit) + 1)
 const pages = computed(() => Math.max(1, Math.ceil(total.value / limit)))
 
-const selectedStats = computed(() => {
-  const evs: any[] = selected.value?.verdict?.evidences || []
-  const sumWeights = evs.reduce((acc, e) => acc + Number(e.weight || 0), 0)
-  const floors = evs.map((e) => Number(e.override_floor || 0)).filter((v) => v > 0)
-  const maxFloor = floors.length ? Math.max(...floors) : null
-  return { sumWeights, maxFloor }
+/* 算分板：全部数值来自接口返回的 verdict，任何字段缺失时由接口值推导或显示 — */
+const scoreboard = computed(() => {
+  const v = selected.value?.verdict
+  const evs: any[] = v?.evidences || []
+  const computedSum = evs.reduce((acc, e) => acc + Number(e.weight || 0), 0)
+  const sumWeights = Number.isFinite(Number(v?.sum_weights)) ? Number(v.sum_weights) : computedSum
+  const evFloors = evs.map((e) => Number(e.override_floor ?? 0)).filter((n) => Number.isFinite(n) && n > 0)
+  const apiFloor = Number(v?.override_floor)
+  const overrideFloor = Number.isFinite(apiFloor) && apiFloor > 0
+    ? apiFloor
+    : evFloors.length ? Math.max(...evFloors) : 0
+  const riskScore = Number.isFinite(Number(v?.risk_score)) ? Number(v.risk_score) : null
+  const riskLevel = v?.risk_level || ''
+  const sumLabel = v?.sum_weights === undefined || v?.sum_weights === null ? '—' : String(sumWeights)
+  const floorLabel = v?.override_floor === undefined || v?.override_floor === null ? (evFloors.length ? String(overrideFloor) : '—') : String(overrideFloor)
+  const formula = [
+    `Σ 权重 ${sumLabel}` ,
+    `floor ${floorLabel}` ,
+    `min(100, max(${sumWeights},${overrideFloor})) = ${riskScore ?? '—'}` ,
+    riskLevel || '—',
+  ].join(' → ')
+  const rows = evs.map((e) => ({
+    rule_id: e.rule_id,
+    dimension: e.dimension,
+    dimension_label: DIM_LABELS[e.dimension] || e.dimension || '—',
+    weight: Number(e.weight ?? 0),
+    summary: e.summary || '—',
+    override_floor: e.override_floor !== undefined && e.override_floor !== null ? Number(e.override_floor) : null,
+  }))
+  return { sumWeights, overrideFloor, riskScore, riskLevel, formula, rows }
 })
+
+const selectedStats = computed(() => ({
+  sumWeights: scoreboard.value.sumWeights,
+  maxFloor: scoreboard.value.overrideFloor > 0 ? scoreboard.value.overrideFloor : null,
+}))
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 25
 const ringOffset = computed(() => {
@@ -340,6 +369,14 @@ onMounted(() => {
               :key="it.id"
               class="clickable"
               :class="{ 'row-high': it.verdict?.risk_level === 'HIGH' }"
+              tabindex="0"
+              :aria-label="`打开告警 #${it.id} 详情`"
+              @click="openDetail(it)"
+              @keydown.enter.self="openDetail(it)"
+              @keydown.space.self.prevent="openDetail(it)"
+            >
+              class="clickable"
+              :class="{ 'row-high': it.verdict?.risk_level === 'HIGH' }"
               @click="openDetail(it)"
             >
               <td class="mono">#{{ it.id }}</td>
@@ -474,8 +511,13 @@ onMounted(() => {
                   :key="u"
                   class="pill is-copy"
                   style="margin-right: 4px"
+                  role="button"
+                  tabindex="0"
                   title="点击复制域名"
+                  :aria-label="`复制可疑域名 ${u}`"
                   @click="copyField(u, '可疑域名')"
+                  @keydown.enter.prevent="copyField(u, '可疑域名')"
+                  @keydown.space.prevent="copyField(u, '可疑域名')"
                 >
                   {{ u }}
                 </span>
@@ -485,6 +527,15 @@ onMounted(() => {
             <div class="k">本机定位编号</div>
             <div class="mono">
               <span
+                class="copyable"
+                role="button"
+                tabindex="0"
+                title="点击复制，在员工本机执行 phishguard lookup 反查"
+                :aria-label="`复制本机定位编号 ${selected.local_case_id}`"
+                @click="copyField(selected.local_case_id, '本机定位编号')"
+                @keydown.enter.prevent="copyField(selected.local_case_id, '本机定位编号')"
+                @keydown.space.prevent="copyField(selected.local_case_id, '本机定位编号')"
+              >
                 class="copyable"
                 title="点击复制，在员工本机执行 phishguard lookup 反查"
                 @click="copyField(selected.local_case_id, '本机定位编号')"
@@ -514,25 +565,40 @@ onMounted(() => {
         </div>
 
         <div class="card section-gap">
-          <div class="card-title">为什么判定为可疑？（命中 {{ evidenceCount(selected) }} 条规则）</div>
-          <div
-            v-for="ev in selected.verdict?.evidences || []"
-            :key="ev.rule_id"
-            class="evidence"
-            :class="{ 'has-floor': ev.override_floor !== undefined }"
-          >
-            <div style="display: flex; justify-content: space-between; gap: 8px; align-items: center">
-              <span class="rid">
-                {{ ev.rule_id }} · {{ DIM_LABELS[ev.dimension] || ev.dimension }}
-              </span>
-              <span class="small muted tabular" style="display: inline-flex; align-items: center; gap: 6px">
-                <span v-if="ev.override_floor !== undefined" class="tag tag-high">
-                  保底 {{ ev.override_floor }} 分
-                </span>
-                <span>加分 {{ ev.weight }}</span>
-              </span>
-            </div>
-            <div style="margin-top: 5px; color: var(--slate)">{{ ev.summary }}</div>
+          <div class="card-title">算分板（命中 {{ scoreboard.rows.length }} 条规则）</div>
+          <div class="score-formula" aria-label="风险分算式">
+            <span class="mono">{{ scoreboard.formula }}</span>
+          </div>
+          <div v-if="scoreboard.rows.length === 0" class="muted small">接口未返回命中证据</div>
+          <div v-else style="overflow-x: auto">
+            <table class="data scoreboard">
+              <thead>
+                <tr>
+                  <th>规则ID</th>
+                  <th>维度</th>
+                  <th>权重</th>
+                  <th>证据</th>
+                  <th>贡献分</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in scoreboard.rows" :key="row.rule_id">
+                  <td class="mono" style="font-weight: 600; color: var(--ink)">{{ row.rule_id }}</td>
+                  <td class="small">{{ row.dimension_label }}</td>
+                  <td class="tabular">{{ row.weight }}</td>
+                  <td class="small muted">{{ row.summary }}</td>
+                  <td class="tabular">
+                    <span>{{ row.weight }}</span>
+                    <span v-if="row.override_floor !== null" class="tag tag-high" style="margin-left: 6px">
+                      保底 {{ row.override_floor }}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="muted small" style="margin-top: 8px">
+            合计 Σ 权重 {{ scoreboard.sumWeights }} · 保底 floor {{ scoreboard.overrideFloor }} · 封顶 100 分
           </div>
         </div>
 
@@ -679,5 +745,23 @@ onMounted(() => {
 .retro-panel {
   border-color: var(--retro-border);
   background: var(--retro-bg);
+}
+
+/* 算分板：顶部一行算式 + 每条命中一行 */
+.score-formula {
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border-radius: 9px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  color: var(--teal-bright);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.scoreboard th,
+.scoreboard td {
+  vertical-align: top;
 }
 </style>

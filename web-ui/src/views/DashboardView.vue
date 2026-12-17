@@ -638,7 +638,14 @@ onBeforeUnmount(() => {
             <div class="stat-card stat-card--static">
               <div class="stat-label">
                 已扫描邮件
-                <span class="q-mark" title="所选范围内、统计窗口内被 Agent 本地检测过的邮件总数（含安全邮件与可疑告警）。" aria-hidden="true">?</span>
+                <span
+                  class="q-mark"
+                  role="note"
+                  tabindex="0"
+                  title="所选范围内、统计窗口内被 Agent 本地检测过的邮件总数（含安全邮件与可疑告警）。"
+                  aria-label="口径说明：已扫描邮件指所选范围内、统计窗口内被 Agent 本地检测过的邮件总数，含安全邮件与可疑告警。"
+                  >?</span
+                >
               </div>
               <div class="stat-value">{{ anim.scanned }}</div>
               <div class="stat-sub">含安全邮件与可疑告警</div>
@@ -650,7 +657,14 @@ onBeforeUnmount(() => {
             >
               <div class="stat-label">
                 可疑告警
-                <span class="q-mark" title="被判定为中危或高危、已上报到平台的告警累计条数（= 高危 + 中危）。" aria-hidden="true">?</span>
+                <span
+                  class="q-mark"
+                  role="note"
+                  tabindex="0"
+                  title="被判定为中危或高危、已上报到平台的告警累计条数（= 高危 + 中危）。"
+                  aria-label="口径说明：可疑告警指被判定为中危或高危、已上报到平台的告警累计条数，等于高危加中危。"
+                  >?</span
+                >
               </div>
               <div class="stat-value" :class="{ 'is-warn': stats.alerts_total > 0 }">
                 {{ anim.alerts }}
@@ -664,7 +678,14 @@ onBeforeUnmount(() => {
             >
               <div class="stat-label">
                 高危占比
-                <span class="q-mark" title="高危 ÷ 全部告警；=30% 起进入高危警戒。" aria-hidden="true">?</span>
+                <span
+                  class="q-mark"
+                  role="note"
+                  tabindex="0"
+                  title="高危 ÷ 全部告警；=30% 起进入高危警戒。"
+                  aria-label="口径说明：高危占比 = 高危告警 ÷ 全部告警，达到 30% 起进入高危警戒。"
+                  >?</span
+                >
               </div>
               <div class="stat-value" :class="{ 'is-danger': stats.high_risk_ratio >= 0.3 }">
                 {{ pct(anim.highRatio) }}
@@ -676,7 +697,14 @@ onBeforeUnmount(() => {
             <div class="stat-card stat-card--static">
               <div class="stat-label">
                 确认钓鱼率
-                <span class="q-mark" title="已确认恶意 ÷ 已处置；分母为 0（尚无已处置告警）时显示 —。" aria-hidden="true">?</span>
+                <span
+                  class="q-mark"
+                  role="note"
+                  tabindex="0"
+                  title="已确认恶意 ÷ 已处置；分母为 0（尚无已处置告警）时显示 —。"
+                  aria-label="口径说明：确认钓鱼率 = 已确认恶意 ÷ 已处置，分母为 0（尚无已处置告警）时显示 —。"
+                  >?</span
+                >
               </div>
               <div class="stat-value">{{ disposed > 0 ? pct(anim.confirmRate) : '—' }}</div>
               <div class="stat-sub">
@@ -686,7 +714,14 @@ onBeforeUnmount(() => {
             <div class="stat-card stat-card--static">
               <div class="stat-label">
                 误报率
-                <span class="q-mark" title="标记误报 ÷ 已处置；分母为 0（尚无已处置告警）时显示 —。" aria-hidden="true">?</span>
+                <span
+                  class="q-mark"
+                  role="note"
+                  tabindex="0"
+                  title="标记误报 ÷ 已处置；分母为 0（尚无已处置告警）时显示 —。"
+                  aria-label="口径说明：误报率 = 标记误报 ÷ 已处置，分母为 0（尚无已处置告警）时显示 —。"
+                  >?</span
+                >
               </div>
               <div class="stat-value">{{ disposed > 0 ? pct(anim.fpRate) : '—' }}</div>
               <div class="stat-sub">
@@ -788,8 +823,10 @@ onBeforeUnmount(() => {
               同源钓鱼攻击追踪
               <span
                 class="q-mark"
+                role="note"
+                tabindex="0"
                 title="同源钓鱼（同源攻击）：多个员工收到相同发件域或同一恶意附件的邮件时，平台把它们的告警归并成一条攻击链。"
-                aria-hidden="true"
+                aria-label="口径说明：同源钓鱼（同源攻击）指多个员工收到相同发件域或同一恶意附件的邮件时，平台把它们的告警归并成一条同源钓鱼战役。"
                 >?</span
               >
             </span>
@@ -863,7 +900,14 @@ onBeforeUnmount(() => {
                   <td class="small muted mono nowrap">{{ fmtTime(c.first_seen) }}</td>
                   <td class="small muted mono nowrap">
                     <span>{{ fmtTime(c.last_seen) }}</span>
-                    <span class="drill-cue" aria-hidden="true">查看</span>
+                    <router-link
+                      :to="alertsLink(c.sender_domain)"
+                      class="drill-cue"
+                      :title="`查看 ${c.sender_domain} 攻击链的全部告警`"
+                      :aria-label="`查看 ${c.sender_domain} 攻击链的全部告警`"
+                    >
+                      查看
+                    </router-link>
                   </td>
                 </tr>
               </tbody>
@@ -986,14 +1030,28 @@ onBeforeUnmount(() => {
   color: #5eead4;
   background: rgba(20, 184, 166, 0.14);
   border: 1px solid rgba(45, 212, 191, 0.28);
-  opacity: 0.55;
-  transition: opacity 0.16s ease;
+  opacity: 0.62;
+  cursor: pointer;
+  transition:
+    opacity 0.16s ease,
+    background-color 0.16s ease;
 }
 @media (hover: hover) and (pointer: fine) {
   td:hover .drill-cue,
   tr:focus-within .drill-cue {
     opacity: 1;
   }
+
+  .drill-cue:hover {
+    opacity: 1;
+    background: rgba(20, 184, 166, 0.24);
+  }
+}
+
+.drill-cue:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--teal-bright);
+  outline-offset: 2px;
 }
 
 /* 同源钓鱼表的排序控件与「查看全部」入口 */
