@@ -673,8 +673,9 @@ def create_app(
             where.append("a.verdict_status = ?")
             params.append(status)
         if sender_domain:
-            where.append("a.sender_domain = ?")
-            params.append(sender_domain)
+            # 大小写不敏感的子串匹配：输入完整域名或部分关键字均可检索
+            where.append("instr(lower(a.sender_domain), lower(?)) > 0")
+            params.append(sender_domain.strip())
         if start:
             where.append("a.created_at >= ?")
             params.append(start)

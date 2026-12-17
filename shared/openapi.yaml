@@ -207,6 +207,7 @@ paths:
             enum: [pending, appealed, confirmed_malicious, false_positive]
         - name: sender_domain
           in: query
+          description: 发件域筛选，大小写不敏感的子串匹配（完整域名或部分关键字均可）
           schema:
             type: string
         - name: start

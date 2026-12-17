@@ -366,22 +366,24 @@ async function submit() {
         </div>
 
         <NForm @submit.prevent="submit">
-          <NFormItem label="用户名">
+          <NFormItem label="用户名" :label-props="{ for: 'login-username' }">
             <NInput
               v-model:value="username"
               size="large"
               placeholder="请输入用户名"
+              :input-props="{ id: 'login-username', name: 'username', autocomplete: 'username' }"
               autofocus
               @keyup.enter="submit"
             />
           </NFormItem>
-          <NFormItem label="密码">
+          <NFormItem label="密码" :label-props="{ for: 'login-password' }">
             <NInput
               v-model:value="password"
               size="large"
               type="password"
               show-password-on="click"
               placeholder="请输入密码"
+              :input-props="{ id: 'login-password', name: 'password', autocomplete: 'current-password' }"
               @keyup.enter="submit"
             />
           </NFormItem>

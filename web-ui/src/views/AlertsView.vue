@@ -253,7 +253,9 @@ function applyQuickChip(preset: 'all' | 'high' | 'medium' | 'pending' | 'appeale
   filters.risk_level = ''
   filters.status = ''
   filters.retro_tagged = false
-  if (preset === 'high') filters.risk_level = 'HIGH'
+  if (preset === 'all') {
+    filters.sender_domain = ''
+  } else if (preset === 'high') filters.risk_level = 'HIGH'
   else if (preset === 'medium') filters.risk_level = 'MEDIUM'
   else if (preset === 'pending') filters.status = 'pending'
   else if (preset === 'appealed') filters.status = 'appealed'
@@ -303,8 +305,9 @@ onMounted(() => {
         <div class="toolbar">
           <NInput
             v-model:value="filters.sender_domain"
-            placeholder="按发件域名搜索，如 c0rp-finance.xyz"
+            placeholder="按发件域名搜索（支持部分匹配，如 finance）"
             clearable
+            :input-props="{ id: 'alerts-sender-domain', name: 'sender_domain', autocomplete: 'off' }"
             style="width: 240px"
             @keyup.enter="search"
           />
@@ -316,7 +319,7 @@ onMounted(() => {
       <div v-if="errorMsg" class="err">{{ errorMsg }}</div>
       <div v-if="!loading && items.length === 0" class="empty-box">
         <div class="empty-title">暂无符合条件的告警</div>
-        <div class="muted small">可通过客户端导入并上报样本，或点击「全部」清空筛选条件。</div>
+        <div class="muted small">可通过客户端导入并上报样本，或点击「全部」清空筛选条件与搜索关键词。</div>
       </div>
       <div v-else style="overflow-x: auto">
         <table class="data">

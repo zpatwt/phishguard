@@ -210,3 +210,22 @@ def test_zero_denominator_overview(app, client):
     assert ov["confirmed_malicious_rate"] == 0.0 and ov["false_positive_rate"] == 0.0
     assert len(ov["trend_7d"]) == 7 and all(x["scanned"] == 0 and x["alerts"] == 0 for x in ov["trend_7d"])
     assert all(d["count"] == 0 for d in ov["attack_dimension_distribution"])
+
+
+def test_alert_list_sender_domain_substring_filter(client):
+    h_admin = login(client, "admin")
+    h_alice = login(client, "alice")
+    t_alice = issue_token(client, h_alice, label="Alice 电脑")
+    for idx, domain in enumerate(["c0rp-finance.xyz", "mail.c0rp-finance.xyz", "other-phish.top"], start=101):
+        r = submit_alert(client, t_alice["token"], make_alert(t_alice["client_id"], idx, sender_domain=domain))
+        assert r.status_code == 201, r.text
+
+    r = client.get("/api/v1/alerts?sender_domain=finance", headers=h_admin)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] == 2
+    assert {it["mail_meta"]["sender_domain"] for it in body["items"]} == {"c0rp-finance.xyz", "mail.c0rp-finance.xyz"}
+    # 大小写不敏感
+    assert client.get("/api/v1/alerts?sender_domain=OTHER-PHISH", headers=h_admin).json()["total"] == 1
+    # 不存在的关键字返回空
+    assert client.get("/api/v1/alerts?sender_domain=no-such-domain", headers=h_admin).json()["total"] == 0
