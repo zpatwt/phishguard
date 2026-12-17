@@ -156,7 +156,7 @@ def test_version_flag(capsys):
     assert f"phishguard {cli.VERSION}" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("sub", ["init", "doctor", "scan", "import", "lookup", "sync-rules", "deliver", "daily"])
+@pytest.mark.parametrize("sub", ["init", "run", "doctor", "scan", "import", "lookup", "sync-rules", "deliver", "daily"])
 def test_every_subcommand_help_has_examples(sub, capsys):
     with pytest.raises(SystemExit) as ei:
         cli.main([sub, "--help"])
@@ -213,7 +213,7 @@ def test_panel_renders_status_and_menu_and_quits(monkeypatch):
     text = "".join(out_lines)
     assert rc == 0
     assert "服务端" in text and "待报队列" in text and "本地 DB" in text
-    assert "1. 扫描" in text and "6. 帮助" in text
+    assert "1. 一键跑" in text and "4. 帮助" in text
     assert "命令速查" in text
     assert "已退出面板" in text
 
@@ -257,3 +257,50 @@ def test_panel_status_reads_queued_count_from_db(tmp_path, cfg_home):
     status = cli._status(str(db))
     assert status["queued"] == 1
     assert status["db"] == str(db)
+
+
+# --------------------------- 简化流程（run / 粘贴绑定 / 默认递归） ---------------------------
+def test_parse_binding_block():
+    got = cli._parse_binding_block("client_id=pg-dev-1234abcd\ntoken=abc-DEF_123")
+    assert got == {"client_id": "pg-dev-1234abcd", "token": "abc-DEF_123"}
+    assert cli._parse_binding_block("hello world") == {}
+
+
+def test_init_wizard_pastes_binding_block(cfg_home, monkeypatch, capsys):
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    answers = iter(["", "client_id=pg-dev-dddddddd\ntoken=tok-z", "", ""])
+    monkeypatch.setattr("builtins.input", lambda *_: next(answers))
+    rc = cli.main(["init"])
+    assert rc == 0
+    data = json.loads(cfg_home.read_text(encoding="utf-8"))
+    assert data["client_id"] == "pg-dev-dddddddd" and data["token"] == "tok-z"
+
+
+def test_import_directory_is_recursive_by_default(tmp_path, cfg_home):
+    from phishguard.store import LocalStore
+
+    sub = tmp_path / "inbox" / "nested"
+    sub.mkdir(parents=True)
+    manifest = json.loads((REPO_ROOT / "sandbox-eval" / "dataset" / "manifest.json").read_text(encoding="utf-8"))
+    sample = next(s for s in manifest["samples"] if s["id"] == "M-15")
+    import shutil
+    shutil.copy(REPO_ROOT / "sandbox-eval" / "dataset" / sample["file"], sub / "m15.eml")
+    db = tmp_path / "rec.sqlite3"
+    rc = cli.main(["import", str(tmp_path / "inbox"), "--db", str(db)])
+    assert rc == 0
+    store = LocalStore(db)
+    rows = store.conn.execute("SELECT COUNT(*) AS n FROM mail_queue").fetchone()
+    store.close()
+    assert rows["n"] == 1
+
+
+def test_run_one_shot_calls_all_steps(monkeypatch, cfg_home, tmp_path, capsys):
+    _write_cfg(cfg_home, server_url="http://127.0.0.1:8000", client_id="pg-dev-aaaaaaaa",
+               token="tok", db=str(tmp_path / "run.sqlite3"))
+    monkeypatch.setattr(cli, "_sync_rules_core", lambda *a, **k: {"result": "updated", "version": "v1.0.0"})
+    monkeypatch.setattr(cli, "_deliver_core", lambda *a, **k: {"queued_total": 0, "reported": 0})
+    monkeypatch.setattr(cli, "_daily_core", lambda *a, **k: {"result": "no_counts"})
+    rc = cli.main(["run"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "规则" in out and "上报" in out and "日计数" in out

@@ -1,7 +1,8 @@
 """PhishGuard 客户端命令行。
 
 无参数运行 `phishguard` → 交互面板（仅 TTY）；非 TTY 打印 usage 直接退出，不挂脚本。
-子命令：init / doctor / scan / import / lookup / sync-rules / deliver / daily。
+子命令：run（一键）/ init / doctor / scan / import / lookup / sync-rules / deliver / daily。
+常规使用只需三步：init（粘贴绑定信息）→ run <目录>（同步规则+导入+上报+日计数）。
 """
 from __future__ import annotations
 
@@ -26,16 +27,14 @@ VERSION = "1.0.0"
 
 EXAMPLES = """\
 示例：
+  phishguard init                         粘贴一次绑定信息，写入 ~/.phishguard/config.json
+  phishguard run inbox/                   一键跑完：同步规则 → 导入 → 上报 → 日计数
   phishguard                              无参数 → 交互面板（脚本/管道下自动打印用法）
-  phishguard init                         交互向导写 ~/.phishguard/config.json
-  phishguard init --server http://127.0.0.1:8000 --client-id pg-dev-7a3b9c12 --token <Token>
   phishguard doctor                       体检配置 / DB / 服务端 / Token / 规则 / 队列
   phishguard scan mail.eml                扫描单封 .eml，只输出评分摘要（不落库）
-  phishguard import inbox/ --recursive    导入目录下全部 .eml 到本地队列
+  phishguard import inbox/                导入目录下全部 .eml 到本地队列
   phishguard lookup PG-7A3B-20261215-0042 按本机定位号反查证据链
-  phishguard sync-rules                   条件拉取规则包（304 时不变更）
-  phishguard deliver                      补报本地 QUEUED 脱敏告警
-  phishguard daily                        上报本地每日扫描计数
+  phishguard sync-rules / deliver / daily 分步命令（run 已包含，可单独调用）
 """
 
 
@@ -108,7 +107,8 @@ def cmd_scan(args) -> int:
     return 0
 
 
-def _collect_eml(paths: list[str], recursive: bool) -> list[Path]:
+def _collect_eml(paths: list[str], recursive: bool = True) -> list[Path]:
+    """收集 .eml。目录默认递归（--no-recursive 可关）。"""
     files: list[Path] = []
     for raw in paths:
         p = Path(raw)
@@ -128,6 +128,8 @@ def cmd_import(args) -> int:
     try:
         found = _collect_eml(args.paths, args.recursive)
         if not found:
+            print(f"没有找到 .eml 文件（{', '.join(args.paths)}）", file=sys.stderr)
+            return 1
             print(f"没有找到 .eml 文件（{', '.join(args.paths)}）；加 --recursive 可递归子目录", file=sys.stderr)
             return 1
         results = []
@@ -166,12 +168,33 @@ def cmd_lookup(args) -> int:
 
 
 def cmd_sync_rules(args) -> int:
-    import httpx
-    from jsonschema import Draft202012Validator, FormatChecker
-
     server = _need(_server(args), "服务端地址", "运行 `phishguard init`，或加 --server http://127.0.0.1:8000")
     token = _need(_token(args), "Token", "运行 `phishguard init`，或加 --token <Agent Token>")
-    db = _db(args)
+    _print(_sync_rules_core(server, token, _db(args)))
+    return 0
+
+
+def cmd_deliver(args) -> int:
+    server = _need(_server(args), "服务端地址", "运行 `phishguard init`，或加 --server http://127.0.0.1:8000")
+    token = _need(_token(args), "Token", "运行 `phishguard init`，或加 --token <Agent Token>")
+    _print(_deliver_core(server, token, _db(args)))
+    return 0
+
+
+def cmd_daily(args) -> int:
+    server = _need(_server(args), "服务端地址", "运行 `phishguard init`，或加 --server http://127.0.0.1:8000")
+    token = _need(_token(args), "Token", "运行 `phishguard init`，或加 --token <Agent Token>")
+    out = _daily_core(server, token, _db(args), _client_id(args), args.date)
+    _print(out)
+    if out.get("result") == "no_counts":
+        return 0
+    return 0 if out.get("status_code") == 200 else 1
+
+
+def _sync_rules_core(server: str, token: str, db: str) -> dict:
+    """拉规则包（同步版本）。返回 {result, version} 或抛 CliError。"""
+    import httpx
+    from jsonschema import Draft202012Validator, FormatChecker
 
     store = LocalStore(db)
     try:
@@ -181,28 +204,22 @@ def cmd_sync_rules(args) -> int:
             headers["If-None-Match"] = cached["etag"] or f'"{cached["version"]}"'
         r = httpx.get(f"{server}/api/v1/rules/latest", headers=headers, timeout=15.0)
         if r.status_code == 304:
-            print(json.dumps({"result": "not_modified", "version": cached["version"] if cached else None},
-                             ensure_ascii=False))
-            return 0
+            return {"result": "not_modified", "version": cached["version"] if cached else None}
         if r.status_code in (401, 403):
-            print(f"规则同步被拒绝（HTTP {r.status_code}）：Token 可能已吊销或账号已停用", file=sys.stderr)
-            return 1
+            raise CliError(f"规则同步被拒绝（HTTP {r.status_code}）：Token 可能已吊销或账号已停用", 1)
         if r.status_code != 200:
-            print(f"规则同步失败: HTTP {r.status_code} {r.text[:200]}", file=sys.stderr)
-            return 1
+            raise CliError(f"规则同步失败: HTTP {r.status_code} {r.text[:200]}", 1)
         pkg = r.json()
         schema = json.loads(
             (REPO_ROOT / "shared" / "schemas" / "rules_package.schema.json").read_text(encoding="utf-8"))
         errs = list(Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(pkg))
         if errs:
-            print(f"规则包校验失败: {errs[0].message}", file=sys.stderr)
-            return 1
+            raise CliError(f"规则包校验失败: {errs[0].message}", 1)
         body = {"rules": pkg.get("rules"), "blacklists": pkg.get("blacklists")}
         canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         calc = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         if pkg.get("sha256") and pkg["sha256"] != calc:
-            print("规则包摘要校验失败，拒绝切换", file=sys.stderr)
-            return 1
+            raise CliError("规则包摘要校验失败，拒绝切换", 1)
         store.conn.execute(
             "INSERT INTO rule_cache (id, version, sha256, etag, payload_json, updated_at)"
             " VALUES (1, ?, ?, ?, ?, datetime('now'))"
@@ -212,18 +229,14 @@ def cmd_sync_rules(args) -> int:
              json.dumps(pkg, ensure_ascii=False)),
         )
         store.conn.commit()
-        print(json.dumps({"result": "updated", "version": pkg["version"], "sha256": calc}, ensure_ascii=False))
-        return 0
+        return {"result": "updated", "version": pkg["version"], "sha256": calc}
     finally:
         store.close()
 
 
-def cmd_deliver(args) -> int:
+def _deliver_core(server: str, token: str, db: str) -> dict:
+    """把 QUEUED 告警上报服务端，返回 {queued_total, reported}。"""
     import httpx
-
-    server = _need(_server(args), "服务端地址", "运行 `phishguard init`，或加 --server http://127.0.0.1:8000")
-    token = _need(_token(args), "Token", "运行 `phishguard init`，或加 --token <Agent Token>")
-    db = _db(args)
 
     store = LocalStore(db)
     try:
@@ -243,35 +256,27 @@ def cmd_deliver(args) -> int:
                 store.mark_reported(item["local_case_id"])
                 sent += 1
             elif r.status_code in (401, 403):
-                print(f"上报被拒绝（{r.status_code}）：请检查 Token 是否已吊销或账号停用", file=sys.stderr)
-                break
+                raise CliError(f"上报被拒绝（{r.status_code}）：请检查 Token 是否已吊销或账号停用", 1)
             elif r.status_code == 422:
-                print(f"服务端 Schema 拒绝: {r.text[:200]}", file=sys.stderr)
-                break
+                raise CliError(f"服务端 Schema 拒绝: {r.text[:200]}", 1)
             else:
-                print(f"上报失败 {r.status_code}: {r.text[:200]}", file=sys.stderr)
-                break
-        _print({"queued_total": len(queued), "reported": sent})
-        return 0
+                raise CliError(f"上报失败 {r.status_code}: {r.text[:200]}", 1)
+        return {"queued_total": len(queued), "reported": sent}
     finally:
         store.close()
 
 
-def cmd_daily(args) -> int:
+def _daily_core(server: str, token: str, db: str, client_id: str, date: str | None) -> dict:
+    """上报每日扫描计数，返回 {status_code, response}。"""
     import httpx
-
-    server = _need(_server(args), "服务端地址", "运行 `phishguard init`，或加 --server http://127.0.0.1:8000")
-    token = _need(_token(args), "Token", "运行 `phishguard init`，或加 --token <Agent Token>")
-    db = _db(args)
 
     store = LocalStore(db)
     try:
-        row = store.daily_counts(args.date)
+        row = store.daily_counts(date)
         if not row:
-            _print({"result": "no_counts"})
-            return 0
+            return {"result": "no_counts"}
         payload = {
-            "client_id": _client_id(args),
+            "client_id": client_id,
             "date": row["date"],
             "scanned_total": row["scanned_total"],
             "low": row["low"],
@@ -288,11 +293,102 @@ def cmd_daily(args) -> int:
             store.conn.execute(
                 "UPDATE daily_local_counts SET reported_at=datetime('now') WHERE date=?", (row["date"],))
             store.conn.commit()
-        _print({"status_code": r.status_code,
-                "response": r.json() if r.headers.get("content-type", "").startswith("application/json") else r.text})
-        return 0 if r.status_code == 200 else 1
+        return {"status_code": r.status_code,
+                "response": r.json() if r.headers.get("content-type", "").startswith("application/json") else r.text}
     finally:
         store.close()
+
+
+def cmd_run(args) -> int:
+    """一键：同步规则 → 导入 → 上报 → 日计数（用户不用再记四条命令）。"""
+    server = _need(_server(args), "服务端地址", "运行 `phishguard init`，或加 --server http://127.0.0.1:8000")
+    token = _need(_token(args), "Token", "运行 `phishguard init`，或加 --token <Agent Token>")
+    db = _db(args)
+    cid = _client_id(args)
+
+    steps: list[tuple[str, str]] = []
+
+    # 1) 规则：失败不直接中断，后面还能用本地缓存继续（但记一笔）
+    try:
+        r = _sync_rules_core(server, token, db)
+        steps.append(("规则", f"{r['result']} {r.get('version') or ''}".strip()))
+    except CliError as exc:
+        steps.append(("规则", f"失败：{exc}"))
+        _print_human(steps)
+        return exc.code
+
+    # 2) 导入
+    if args.paths:
+        store = LocalStore(db)
+        try:
+            found = _collect_eml(args.paths, True)
+            if not found:
+                steps.append(("导入", "没有找到 .eml"))
+            else:
+                stats = {"total": 0, "queued": 0, "blocked": 0, "low": 0, "failed": 0, "duplicate": 0}
+                for f in found:
+                    try:
+                        res = store.process_file(f, account_alias=args.account, client_id=cid, ingest_source="eml_import")
+                    except Exception as exc:  # noqa: BLE001
+                        res = {"state": "FAILED", "error": str(exc)}
+                    stats["total"] += 1
+                    if res.get("duplicate"):
+                        stats["duplicate"] += 1
+                    st = res.get("state")
+                    if st == "QUEUED":
+                        stats["queued"] += 1
+                    elif st == "BLOCKED":
+                        stats["blocked"] += 1
+                    elif st == "FAILED":
+                        stats["failed"] += 1
+                    elif res.get("risk_level") == "LOW":
+                        stats["low"] += 1
+                steps.append(("导入", f"{stats['total']} 封：待报 {stats['queued']} / 拦截 {stats['blocked']} / 低危 {stats['low']} / 失败 {stats['failed']} / 重复 {stats['duplicate']}"))
+        finally:
+            store.close()
+
+    # 3) 上报
+    try:
+        d = _deliver_core(server, token, db)
+        steps.append(("上报", f"{d['reported']}/{d['queued_total']} 封"))
+    except CliError as exc:
+        steps.append(("上报", f"失败：{exc}"))
+        _print_human(steps)
+        return exc.code
+
+    # 4) 日计数
+    try:
+        daily = _daily_core(server, token, db, cid, getattr(args, "date", None))
+        if daily.get("result") == "no_counts":
+            steps.append(("日计数", "无计数"))
+        else:
+            steps.append(("日计数", "已上报" if daily.get("status_code") == 200 else f"HTTP {daily.get('status_code')}"))
+    except CliError as exc:
+        steps.append(("日计数", f"失败：{exc}"))
+
+    _print_human(steps)
+    return 0
+
+
+def _print_human(steps: list[tuple[str, str]]) -> None:
+    print("PhishGuard 一键跑：")
+    for name, detail in steps:
+        print(f"  · {name}: {detail}")
+
+
+def _parse_binding_block(text: str) -> dict:
+    """解析 Web「复制绑定信息」的文本：client_id=pg-dev-xxxx / token=xxxx（每行一个，也可空格分）。"""
+    out: dict[str, str] = {}
+    for part in text.replace("\n", " ").split():
+        if "=" in part:
+            k, _, v = part.partition("=")
+            k = k.strip().lower()
+            v = v.strip()
+            if k in ("client_id", "client-id", "clientid") and v:
+                out["client_id"] = v
+            elif k in ("token", "agent_token") and v:
+                out["token"] = v
+    return out
 
 
 def cmd_init(args) -> int:
@@ -302,7 +398,8 @@ def cmd_init(args) -> int:
     interactive = not any([args.server, args.client_id, args.token, args.db])
 
     if interactive and sys.stdin.isatty():
-        print("PhishGuard 初始化向导（回车沿用方括号里的默认值）")
+        print("PhishGuard 初始化（回车沿用方括号里的默认值）")
+        print("  提示：可直接粘贴 Web「复制绑定信息」的整段（client_id=... / token=...）")
         values = dict(existing)
         if not values.get("server_url"):
             values["server_url"] = "http://127.0.0.1:8000"
@@ -310,15 +407,27 @@ def cmd_init(args) -> int:
             values["db"] = str(cfgmod.default_db_path())
         prompts = [
             ("server_url", "服务端地址", values.get("server_url", "")),
-            ("client_id", "client_id（pg-dev-xxxxxxxx）", values.get("client_id", "")),
+            ("client_id", "client_id（或直接粘贴整段绑定信息）", values.get("client_id", "")),
             ("token", "设备 Token（粘贴一次，仅写入本机文件）", values.get("token", "")),
             ("db", "本地 DB 路径", values.get("db", "")),
         ]
+        pasted: set[str] = set()
         for key, label, default in prompts:
+            if key in pasted:
+                continue
             shown = default if key != "token" else ("已配置（回车保留）" if default else "")
             answer = input(f"  {label} [{shown}]: ").strip()
-            if answer:
-                values[key] = answer
+            if not answer:
+                continue
+            if key == "client_id" and ("token=" in answer or "client_id=" in answer):
+                parsed = _parse_binding_block(answer)
+                if parsed.get("client_id"):
+                    values["client_id"] = parsed["client_id"]
+                if parsed.get("token"):
+                    values["token"] = parsed["token"]
+                    pasted.add("token")
+                continue
+            values[key] = answer
     elif interactive:
         raise CliError(
             "当前不是交互终端，无法运行初始化向导。请带参数运行，例如：\n"
@@ -419,6 +528,11 @@ def _status(db: str) -> dict:
 
 
 def _panel_actions(args, db: str, parser: argparse.ArgumentParser) -> dict[str, Any]:
+    def a_run() -> int:
+        path = input("要一键处理的 .eml 路径或目录（回车只做同步+上报+日计数）: ").strip()
+        argv = ["run", *([path] if path else [])]
+        return main(argv)
+
     def a_scan() -> int:
         path = input("要扫描的 .eml 路径: ").strip()
         if not path:
@@ -431,15 +545,10 @@ def _panel_actions(args, db: str, parser: argparse.ArgumentParser) -> dict[str, 
         if not path:
             print("已取消（没填路径）。")
             return 0
-        recursive = input("递归子目录？[y/N]: ").strip().lower() in ("y", "yes")
-        argv = ["import", path, "--db", db]
-        if recursive:
-            argv.append("--recursive")
-        return main(argv)
+        return main(["import", path, "--db", db])
 
-    def a_pending() -> int:
-        _print({"queued": _pending_queue(db), "db": db, "hint": "运行 `deliver` 补报"})
-        return 0
+    def a_deliver() -> int:
+        return main(["deliver"])
 
     def a_rules() -> int:
         return main(["sync-rules"])
@@ -452,12 +561,11 @@ def _panel_actions(args, db: str, parser: argparse.ArgumentParser) -> dict[str, 
         return 0
 
     return {
-        "1": a_scan, "scan": a_scan,
-        "2": a_import, "import": a_import,
-        "3": a_pending, "pending": a_pending, "待报": a_pending,
-        "4": a_rules, "sync-rules": a_rules,
-        "5": a_doctor, "doctor": a_doctor,
-        "6": a_help,
+        "1": a_run, "run": a_run, "一键": a_run,
+        "2": a_scan, "scan": a_scan,
+        "3": a_doctor, "doctor": a_doctor,
+        "4": a_help, "?": a_help, "help": a_help, "ls": a_help,
+        "import": a_import, "deliver": a_deliver, "sync-rules": a_rules,
     }
 
 
@@ -505,6 +613,18 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(ip)
     ip.set_defaults(func=cmd_init)
 
+    rp = sub.add_parser(
+        "run", help="一键跑完：同步规则 → 导入 → 上报 → 日计数",
+        description="日常只用这一条：拉规则、导入 .eml、上报待报告警、报每日计数。",
+        epilog=EXAMPLES, formatter_class=argparse.RawDescriptionHelpFormatter)
+    rp.add_argument("paths", nargs="*", help=".eml 文件或目录（可多个；省略则只做同步+上报+日计数）")
+    rp.add_argument("--date", default=None, help="日计数日期 YYYY-MM-DD（缺省今天）")
+    rp.add_argument("--account", default="local", help="账号别名（仅本地记录）")
+    rp.add_argument("--client-id", default=None, help=f"设备 client_id（缺省读配置 / {DEFAULT_CLIENT_ID}）")
+    _add_agent(rp)
+    _add_common(rp)
+    rp.set_defaults(func=cmd_run)
+
     dp = sub.add_parser(
         "doctor", help="体检配置 / DB / 服务端 / Token / 规则版本 / 待报队列",
         description="逐项体检并给出人话结论；全部通过退出码 0，有失败退出码 1。",
@@ -529,7 +649,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="把 .eml 送进本地队列：中高危入待报（QUEUED），低危只累计计数，畸形记 FAILED。",
         epilog=EXAMPLES, formatter_class=argparse.RawDescriptionHelpFormatter)
     impp.add_argument("paths", nargs="+", help=".eml 文件或目录（可多个）")
-    impp.add_argument("--recursive", action="store_true", help="递归子目录")
+    impp.add_argument("--recursive", action="store_true", default=True, help="递归子目录（默认开启）")
+    impp.add_argument("--no-recursive", dest="recursive", action="store_false", help="不递归子目录")
     impp.add_argument("--account", default="local", help="账号别名（仅本地记录）")
     impp.add_argument("--client-id", default=None, help=f"设备 client_id（缺省 {DEFAULT_CLIENT_ID}）")
     _add_common(impp)

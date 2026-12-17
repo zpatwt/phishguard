@@ -38,7 +38,7 @@ PhishGuard is an email security and anti-phishing system for enterprise mailboxe
 | | |
 | --- | --- |
 | Detection rules | 5 dimensions · 21 white-box rules · deterministic scoring |
-| Tests | pytest 120 (client 101 / server 19) + 4 contract validators |
+| Tests | pytest 125 (client 106 / server 19) + 4 contract validators |
 | Evaluation set | 30 emails (18 malicious / 10 normal / 2 malformed) · 18/18 detected · 0/10 false positives |
 | API | 9 groups · 15 paths · 18 operations (OpenAPI 3.1) |
 | Data model | client SQLite 8 tables · platform 14 tables (WAL) |
@@ -178,7 +178,7 @@ PhishGuard/
 .venv/bin/python sandbox-eval/generate_dataset.py --check
 
 # 2) automated tests
-(cd client-agent && ../.venv/bin/python -m pytest -q)   # 101 passed
+(cd client-agent && ../.venv/bin/python -m pytest -q)   # 106 passed
 (cd server-api && ../.venv/bin/python -m pytest -q)     # 19 passed
 
 # 3) 30-email end-to-end evaluation

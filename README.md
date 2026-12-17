@@ -36,7 +36,7 @@ PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖
 | 维度 | 数字 |
 | --- | --- |
 | 检测规则 | 5 维 21 条 · 全白盒确定性评分 |
-| 自动化测试 | pytest 120 项（client 101 / server 19）+ 4 个契约校验 |
+| 自动化测试 | pytest 125 项（client 106 / server 19）+ 4 个契约校验 |
 | 标准评测集 | 32 封（20 恶意 / 10 正常 / 2 畸形）· 检出 20/20 · 误报 0/10 · 规则覆盖 21/21 |
 | API | 9 组 · 15 路径 · 18 操作（OpenAPI 3.1） |
 | 数据模型 | 客户端 SQLite 8 表 · 平台 14 表（WAL） |
@@ -192,16 +192,19 @@ PhishGuard/
 
 ## 🖥️ CLI 使用
 
-命令行手册见 **[`docs/CLI-使用说明.md`](docs/CLI-使用说明.md)**（安装 / `init` / 每个子命令 / 交互面板 / 退出码 / FAQ）。
+命令行手册见 **[`docs/CLI-使用说明.md`](docs/CLI-使用说明.md)**（安装 / `init` / `run` / 每个子命令 / 交互面板 / 退出码 / FAQ）。
+
+**三步上手**（日常只记这三条）：
 
 ```bash
-.venv/bin/phishguard                  # 无参数 → 交互面板（非 TTY 下打印 usage 退出，不挂脚本）
-.venv/bin/phishguard init             # 交互向导写 ~/.phishguard/config.json（600）
-.venv/bin/phishguard doctor           # 体检：配置 / DB / 服务端 / Token / 规则版本 / 待报队列
-.venv/bin/phishguard --help           # 每个子命令 --help 都带 examples
+.venv/bin/phishguard init            # 1) 粘贴 Web「复制绑定信息」整段（client_id=… / token=…），回车走完
+.venv/bin/phishguard run inbox/      # 2) 一条命令跑完：同步规则 → 导入 → 上报 → 日计数
+.venv/bin/phishguard doctor          # 3) 体检：配置 / DB / 服务端 / Token / 规则版本 / 待报队列
 ```
 
-`init` 之后子命令可以省略 `--db/--server/--token`（配置兜底；优先级 显式参数 > 环境变量 > 配置文件 > 默认值）。
+- `phishguard`（无参数）→ 交互面板（1 一键跑 / 2 扫描 / 3 诊断 / 4 帮助；非 TTY 下打印 usage 退出，不挂脚本）
+- `import` 的目录默认递归；重复 `.eml` 按哈希去重；`run` 重复执行幂等
+- `init` 之后子命令可以省略 `--db/--server/--token`（配置兜底；优先级 显式参数 > 环境变量 > 配置文件 > 默认值）
 
 ## 🧪 客户端使用
 
@@ -259,14 +262,14 @@ PhishGuard/
 .venv/bin/python sandbox-eval/generate_dataset.py --check
 
 # 2) 自动化测试
-(cd client-agent && ../.venv/bin/python -m pytest -q)   # 101 passed
+(cd client-agent && ../.venv/bin/python -m pytest -q)   # 106 passed
 (cd server-api && ../.venv/bin/python -m pytest -q)     # 19 passed
 
 # 3) 32 封评测集端到端评测（输出混淆矩阵、检出率、误报率、P50/P95、规则覆盖）
 .venv/bin/python sandbox-eval/run_evaluation.py --out sandbox-eval/evaluation-report.json
 ```
 
-也可用 Makefile 一条命令跑：`make validate`（契约校验）· `make test`（校验 + 120 项 pytest）· `make eval`（32 封评测）· `make run`（一键启动）· `make help` 看全部。
+也可用 Makefile 一条命令跑：`make validate`（契约校验）· `make test`（校验 + 125 项 pytest）· `make eval`（32 封评测）· `make run`（一键启动）· `make help` 看全部。
 
 当前评测结果（规则包 `v1.0.0`，32 封 = 20 恶意 + 10 正常 + 2 畸形）：
 
@@ -302,7 +305,7 @@ PhishGuard/
 欢迎 Issue / PR！提交前请确认：
 
 1. `shared/` 契约是唯一口径 —— 改动后跑 `shared/tests/validate*.py` 与 `generate_dataset.py --check`；
-2. 回归通过 —— 两端 pytest 120 项，`run_evaluation.py` 的 TP=20 / FP=0 应保持不变；
+2. 回归通过 —— 两端 pytest 125 项，`run_evaluation.py` 的 TP=20 / FP=0 应保持不变；
 3. 启动冒烟 —— `./scripts/start-dev.sh` 能起，`http://127.0.0.1:8000` 可登录。
 
 ## 📚 文档

@@ -3,6 +3,17 @@
 > 面向使用者：安装 → 初始化 → 日常扫描 / 导入 / 上报 → 体检与排障。
 > 命令入口：`phishguard`（= `phishguard.cli:main`，见 `client-agent/pyproject.toml`）。
 
+## 0. 三步上手（大多数时候只用记这三条）
+
+```bash
+phishguard init            # 1) 粘贴 Web「复制绑定信息」的整段（client_id=… / token=…），回车走完
+phishguard run inbox/      # 2) 一条命令跑完：同步规则 → 导入 → 上报 → 日计数
+phishguard doctor          # 3) 体检；全绿就可以不管了
+```
+
+`run` 之后什么都可以不做：下次有新的 `.eml` 再跑一次 `phishguard run <路径>` 即可（重复文件自动跳过）。
+想交互式操作就直接运行 `phishguard`（无参数）进面板。
+
 ## 1. 安装
 
 仓库根目录已带虚拟环境 `.venv/`；新环境按下面装：
@@ -35,13 +46,17 @@ phishguard init
 会依次问四样东西（回车沿用方括号里的默认值）：
 
 ```
-PhishGuard 初始化向导（回车沿用方括号里的默认值）
+PhishGuard 初始化（回车沿用方括号里的默认值）
+  提示：可直接粘贴 Web「复制绑定信息」的整段（client_id=... / token=...）
   服务端地址 [http://127.0.0.1:8000]:
-  client_id（pg-dev-xxxxxxxx） []:
+  client_id（或直接粘贴整段绑定信息） []:
   设备 Token（粘贴一次，仅写入本机文件） []:
   本地 DB 路径 [~/.phishguard/phishguard.sqlite3]:
 已写入配置: /root/.phishguard/config.json（权限 600）
 ```
+
+**快捷做法**：在 Web「规则与设备 → 设备 Token」点「复制绑定信息」后，在 `client_id` 那一问直接粘贴整段
+（`client_id=pg-dev-xxxxxxxx` 换行 `token=…`）——`client_id` 和 `token` 会一起填好，后面的 Token 问题自动跳过。
 
 ### 2.2 非交互（脚本 / CI）
 
@@ -76,7 +91,35 @@ phishguard doctor                 # 全部取配置
 
 ## 3. 子命令
 
-### 3.1 `phishguard scan <文件.eml>`
+### 3.1 `phishguard run [路径...]`（一键，日常首选）
+
+一条命令跑完整个日常流程：
+
+```
+① 同步规则（304 则不变更）→ ② 导入 .eml（目录默认递归）→ ③ 上报 QUEUED 告警 → ④ 上报每日计数
+```
+
+```bash
+phishguard run inbox/                    # 最常见：一个目录，一条命令
+phishguard run a.eml b.eml               # 也可以传多个文件
+phishguard run                           # 不传路径：只做同步规则 + 上报 + 日计数
+```
+
+输出是一段人话汇总：
+
+```
+PhishGuard 一键跑：
+  · 规则: updated v1.0.0
+  · 导入: 18 封：待报 18 / 拦截 0 / 低危 0 / 失败 0 / 重复 0
+  · 上报: 18/18 封
+  · 日计数: 已上报
+```
+
+- 重复执行安全：同内容的 `.eml` 按哈希去重（显示「重复 N」），已上报的告警不会重发；
+- 规则拉取失败会直接停止并说明原因（不会在没规则的情况下硬跑）；
+- 需要精细控制时，下面的分步命令仍然可用（`run` 只是把它们串起来）。
+
+### 3.2 `phishguard scan <文件.eml>`
 
 只解析 + 评分单封邮件，**不落库、不联网**，输出 JSON 评分摘要。
 
@@ -88,7 +131,7 @@ phishguard scan sandbox-eval/dataset/malicious/M-11-fake-pdf-mz.eml
 `risk_score` / `sum_weights` / `override_floor` / `rules` / `evidences`。
 `--rules <路径>` 可指定规则包（缺省 `shared/rules.json`）。
 
-### 3.2 `phishguard import <路径...>`
+### 3.3 `phishguard import <路径...>`
 
 把 .eml 导入本地队列：中高危进待报（`QUEUED`，须通过 Egress Guard 三层检查），
 低危只累计本地每日计数，畸形样本记 `FAILED(PARSE)` 隔离且不崩溃。
@@ -98,11 +141,11 @@ phishguard import sandbox-eval/dataset --recursive
 phishguard import a.eml b.eml --account team-a
 ```
 
-- `--recursive` 递归子目录；重复内容按 `local_mail_hash` 去重（返回 `duplicate: true`）；
+- 目录**默认递归**（`--no-recursive` 可关）；重复内容按 `local_mail_hash` 去重（返回 `duplicate: true`）；
 - `--account` 账号别名（仅本地记录，不上报）；
 - 目录里没有 .eml 时提示并退出码 1。
 
-### 3.3 `phishguard lookup <本机定位号>`
+### 3.4 `phishguard lookup <本机定位号>`
 
 按 `PG-XXXX-YYYYMMDD-NNNN` 反查本地证据链、风险分与 EML 原文件位置（仅本机）。
 
@@ -112,7 +155,7 @@ phishguard lookup PG-0513-20261217-0004
 
 定位号来自 `scan` / `import` 的输出。查不到 → 退出码 1 并提示检查定位号或 `--db`。
 
-### 3.4 `phishguard sync-rules`
+### 3.5 `phishguard sync-rules`
 
 条件拉取规则包（60 秒周期任务用）：带 `If-None-Match`，304 不变更；200 时先校验
 Schema + 规范化 JSON 摘要，通过才切换。
@@ -125,7 +168,7 @@ phishguard sync-rules --server http://127.0.0.1:8000 --token <Token>
 返回：`{"result": "not_modified"|"updated", "version": "...", "sha256": "..."}`。
 Token 被拒（401/403）→ 退出码 1，提示检查 Token 是否吊销 / 账号停用。
 
-### 3.5 `phishguard deliver`
+### 3.6 `phishguard deliver`
 
 补报本地 `QUEUED` 的脱敏告警到 `POST /api/v1/alerts`，幂等键
 `sha256(client_id + "|" + local_mail_hash)`，成功即标 `REPORTED`。
@@ -136,7 +179,7 @@ phishguard deliver
 
 输出 `{"queued_total": N, "reported": M}`。遇 401/403 / 422 / 其他错误会立即停止并说明原因。
 
-### 3.6 `phishguard daily`
+### 3.7 `phishguard daily`
 
 上报本地每日扫描计数（只发数字 + client_id，无域名无正文）。
 
@@ -147,7 +190,7 @@ phishguard daily --date 2026-12-17
 
 当天没有计数时输出 `{"result": "no_counts"}` 且退出码 0。
 
-### 3.7 `phishguard doctor`
+### 3.8 `phishguard doctor`
 
 逐项体检，人话结论 + 退出码：
 
@@ -196,20 +239,20 @@ phishguard
  待报队列  : 2 封
  本地 DB   : /root/.phishguard/phishguard.sqlite3
 ────────────────────────────────────────────────────────
-  1. 扫描   扫描单封 .eml 并输出评分摘要（不落库）
-  2. 导入   把 .eml 文件/目录导入本地待报队列
-  3. 待报   查看并补报本地 QUEUED 脱敏告警
-  4. 规则   同步规则版本（条件拉取 304/200）
-  5. 诊断   doctor：配置 / DB / 服务端 / Token / 规则 / 队列
-  6. 帮助   打印命令速查表
+  1. 一键跑 同步规则 → 导入 .eml → 上报 → 日计数
+  2. 扫描   扫描单封 .eml 并输出评分摘要（不落库）
+  3. 诊断   doctor：配置 / DB / 服务端 / Token / 规则 / 队列
+  4. 帮助   打印命令速查表
 
 phishguard>
 ```
 
 | 输入 | 行为 |
 | --- | --- |
-| `1`…`6` | 切到对应面板（扫描 / 导入 / 待报 / 规则 / 诊断 / 帮助） |
-| `?`、`help`、`ls`、`6` | 打印命令速查表 |
+| `1` | 一键跑：问你一个路径（回车则只做同步+上报+日计数） |
+| `2` / `3` / `4` | 扫描 / 诊断 / 帮助 |
+| `?`、`help`、`ls` | 打印命令速查表 |
+| 直接输入命令（`import …`、`deliver`、`sync-rules`、`doctor`） | 等价于在命令行里敲 |
 | `q`、`quit`、`exit` | 退出面板（退出码 0） |
 | `clear` / `cls` | 清屏并重绘状态条 |
 | 其他未知输入 | 提示「没有这个选项」并保留在原面板，不退出 |
