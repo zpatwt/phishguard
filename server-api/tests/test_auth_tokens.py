@@ -100,3 +100,27 @@ def test_unauthenticated_requests(client):
     assert client.get("/api/v1/alerts").status_code == 401
     assert client.post("/api/v1/alerts", json={}, headers={"X-Agent-Token": "nope"}).status_code == 401
     assert client.get("/api/v1/audit/logs", headers={"Authorization": "Bearer bad"}).status_code == 401
+
+
+def test_users_list_admin_only_and_no_password_hash(client):
+    h_admin = login(client, "admin")
+    h_alice = login(client, "alice")
+    h_auditor = login(client, "auditor")
+
+    r = client.get("/api/v1/users", headers=h_admin)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] == 4
+    by_name = {u["username"]: u for u in body["items"]}
+    assert by_name["alice"]["id"] == 3 and by_name["alice"]["role"] == "employee"
+    assert by_name["bob"]["id"] == 4
+    assert all(set(u) == {"id", "username", "display_name", "role", "is_active"} for u in body["items"])
+    assert "password" not in r.text.lower() and "hash" not in r.text.lower()
+
+    r = client.get("/api/v1/users?role=employee", headers=h_admin)
+    assert [u["username"] for u in r.json()["items"]] == ["alice", "bob"]
+    assert client.get("/api/v1/users?role=superuser", headers=h_admin).status_code == 422
+
+    assert client.get("/api/v1/users", headers=h_alice).status_code == 403
+    assert client.get("/api/v1/users", headers=h_auditor).status_code == 403
+    assert client.get("/api/v1/users").status_code == 401

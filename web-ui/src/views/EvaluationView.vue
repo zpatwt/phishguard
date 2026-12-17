@@ -307,7 +307,7 @@ onMounted(load)
             <div v-if="coverage.missing.length" class="muted small" style="margin-top: 6px">
               未触发：<span class="mono">{{ coverage.missing.join('、') }}</span>
             </div>
-            <div v-else class="muted small" style="margin-top: 6px">21 条规则全部有样本命中。</div>
+            <div v-else class="muted small" style="margin-top: 6px">{{ coverage.total }} 条规则全部有样本命中。</div>
           </div>
         </div>
 

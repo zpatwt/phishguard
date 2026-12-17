@@ -20,7 +20,7 @@ from . import tui
 from .egress import check_template
 from .pipeline import DEFAULT_CLIENT_ID, scan_eml_file
 from .rules_engine import load_rules
-from .store import LocalStore
+from .store import LocalStore, read_cached_rules
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VERSION = "1.0.0"
@@ -92,11 +92,23 @@ def _need(value: str | None, what: str, hint: str) -> str:
     return value
 
 
+def _http_call(fn, *args, **kwargs):
+    """把 httpx 网络异常收敛成 CliError（人话提示，不打印堆栈）。"""
+    import httpx
+
+    try:
+        return fn(*args, **kwargs)
+    except httpx.HTTPError as exc:
+        raise CliError(f"网络请求失败：{type(exc).__name__}: {exc}", 1) from exc
+
+
 # --------------------------------------------------------------------------
 # 子命令
 # --------------------------------------------------------------------------
 def cmd_scan(args) -> int:
-    rules = load_rules(args.rules)
+    # --rules 显式指定优先；否则优先用本机 sync-rules 缓存的规则包，最后才用仓库自带
+    rules = load_rules(args.rules) if getattr(args, "rules", None) else (
+        read_cached_rules(_db(args)) or load_rules())
     p = Path(args.path)
     if not p.exists():
         raise CliError(f"文件不存在: {p}（检查路径，或先运行生成评测集的命令）", 2)
@@ -129,8 +141,6 @@ def cmd_import(args) -> int:
         found = _collect_eml(args.paths, args.recursive)
         if not found:
             print(f"没有找到 .eml 文件（{', '.join(args.paths)}）", file=sys.stderr)
-            return 1
-            print(f"没有找到 .eml 文件（{', '.join(args.paths)}）；加 --recursive 可递归子目录", file=sys.stderr)
             return 1
         results = []
         for f in found:
@@ -202,7 +212,7 @@ def _sync_rules_core(server: str, token: str, db: str) -> dict:
         cached = store.conn.execute("SELECT version, sha256, etag FROM rule_cache WHERE id=1").fetchone()
         if cached:
             headers["If-None-Match"] = cached["etag"] or f'"{cached["version"]}"'
-        r = httpx.get(f"{server}/api/v1/rules/latest", headers=headers, timeout=15.0)
+        r = _http_call(httpx.get, f"{server}/api/v1/rules/latest", headers=headers, timeout=15.0)
         if r.status_code == 304:
             return {"result": "not_modified", "version": cached["version"] if cached else None}
         if r.status_code in (401, 403):
@@ -246,7 +256,8 @@ def _deliver_core(server: str, token: str, db: str) -> dict:
             payload = item["payload"]
             if not payload:
                 continue
-            r = httpx.post(
+            r = _http_call(
+                httpx.post,
                 f"{server}/api/v1/alerts",
                 headers={"X-Agent-Token": token},
                 json=payload,
@@ -283,7 +294,8 @@ def _daily_core(server: str, token: str, db: str, client_id: str, date: str | No
             "medium": row["medium"],
             "high": row["high"],
         }
-        r = httpx.post(
+        r = _http_call(
+            httpx.post,
             f"{server}/api/v1/stats/daily",
             headers={"X-Agent-Token": token},
             json=payload,
@@ -357,17 +369,22 @@ def cmd_run(args) -> int:
         return exc.code
 
     # 4) 日计数
+    code = 0
     try:
         daily = _daily_core(server, token, db, cid, getattr(args, "date", None))
         if daily.get("result") == "no_counts":
             steps.append(("日计数", "无计数"))
+        elif daily.get("status_code") == 200:
+            steps.append(("日计数", "已上报"))
         else:
-            steps.append(("日计数", "已上报" if daily.get("status_code") == 200 else f"HTTP {daily.get('status_code')}"))
+            steps.append(("日计数", f"失败：HTTP {daily.get('status_code')}"))
+            code = 1
     except CliError as exc:
         steps.append(("日计数", f"失败：{exc}"))
+        code = exc.code
 
     _print_human(steps)
-    return 0
+    return code
 
 
 def _print_human(steps: list[tuple[str, str]]) -> None:
@@ -395,7 +412,7 @@ def cmd_init(args) -> int:
     """写 ~/.phishguard/config.json（0600）。无 Flag 时进交互向导。"""
     cfg_path = cfgmod.default_config_path()
     existing = cfgmod.load_config(cfg_path)
-    interactive = not any([args.server, args.client_id, args.token, args.db])
+    interactive = not any([args.server, args.client_id, args.token, getattr(args, "db", None)])
 
     if interactive and sys.stdin.isatty():
         print("PhishGuard 初始化（回车沿用方括号里的默认值）")
@@ -442,7 +459,7 @@ def cmd_init(args) -> int:
             values["client_id"] = args.client_id
         if args.token:
             values["token"] = args.token
-        if args.db:
+        if getattr(args, "db", None):
             values["db"] = args.db
 
     if not values.get("server_url"):
@@ -582,7 +599,8 @@ def run_interactive(args, parser: argparse.ArgumentParser) -> int:
 # --------------------------------------------------------------------------
 def _add_common(sp: argparse.ArgumentParser, *, db: bool = True) -> None:
     if db:
-        sp.add_argument("--db", default=None,
+        # default=SUPPRESS：子命令没写 --db 时不覆盖全局 `phishguard --db X <子命令>` 的值
+        sp.add_argument("--db", default=argparse.SUPPRESS,
                         help=f"本地 SQLite 路径（缺省读配置文件，再缺省 {cfgmod.default_db_path()}）")
 
 

@@ -198,7 +198,9 @@ async function submit() {
   loading.value = true
   try {
     await auth.login(username.value.trim(), password.value)
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
+    const raw = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
+    // 仅允许站内路径，挡掉 //evil.com 这类协议相对 URL
+    const redirect = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/dashboard'
     await router.replace(redirect)
   } catch (e: any) {
     error.value = e?.message || '登录失败'

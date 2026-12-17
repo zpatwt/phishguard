@@ -1,4 +1,4 @@
-"""PhishGuard 平台 FastAPI 应用（9 组接口 / 15 路径 / 18 操作）。"""
+"""PhishGuard 平台 FastAPI 应用（9 组接口 / 17 路径 / 20 操作）。"""
 from __future__ import annotations
 
 import hashlib
@@ -6,14 +6,15 @@ import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import Path as ApiPath
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from jsonschema import Draft202012Validator, FormatChecker
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from . import audit as audit_mod
 from .config import (
@@ -102,10 +103,12 @@ class TokenCreateRequest(BaseModel):
 
 
 class VerdictRequest(BaseModel):
-    action: str
-    reason: str | None = None
-    blacklist_type: str | None = None
-    blacklist_value: str | None = None
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["appeal", "confirm_malicious", "false_positive", "blocklist"]
+    reason: str | None = Field(default=None, max_length=500)
+    blacklist_type: Literal["sender_domain", "attachment_sha256"] | None = None
+    blacklist_value: str | None = Field(default=None, max_length=253)
 
 
 class RuleRollbackRequest(BaseModel):
@@ -114,8 +117,10 @@ class RuleRollbackRequest(BaseModel):
 
 
 class AuditVerifyRequest(BaseModel):
-    seq_id: int | None = None
-    entry_hash: str | None = None
+    model_config = ConfigDict(extra="forbid")
+
+    seq_id: int | None = Field(default=None, ge=1, le=2**62)
+    entry_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 # ---------------------------------------------------------------------------
@@ -175,7 +180,8 @@ def create_app(
         payload = decode_jwt(token, request.app.state.jwt_secret)
         if not payload or "uid" not in payload:
             raise HTTPException(401, "未认证：JWT 无效或已过期")
-        row = conn.execute("SELECT * FROM users WHERE id=?", (payload["uid"],)).fetchone()
+        row = conn.execute(
+            "SELECT id, username, display_name, role, is_active FROM users WHERE id=?", (payload["uid"],)).fetchone()
         if not row:
             raise HTTPException(401, "未认证：用户不存在")
         if not int(row["is_active"]):
@@ -313,6 +319,8 @@ def create_app(
             "scanned_total": scanned_total,
             "alerts_total": alerts_total,
             "high_risk_ratio": high_risk_ratio,
+            "high_alerts_total": high,
+            "disposed_total": disposed,
             "confirmed_malicious_rate": cm_rate,
             "false_positive_rate": fp_rate,
             "trend_7d": trend,
@@ -439,7 +447,7 @@ def create_app(
         user_id: int | None = Query(default=None),
         include_revoked: bool = Query(default=False),
         limit: int = Query(default=100, ge=1, le=500),
-        offset: int = Query(default=0, ge=0),
+        offset: int = Query(default=0, ge=0, le=1_000_000),
         user: dict = Depends(require_role("employee", "admin")),
         conn: sqlite3.Connection = Depends(get_db),
     ):
@@ -464,6 +472,25 @@ def create_app(
             "total": total, "limit": limit, "offset": offset,
         }
 
+    @app.get("/api/v1/users")
+    def list_users(
+        role: str | None = Query(default=None, pattern="^(employee|admin|auditor)$"),
+        user: dict = Depends(require_role("admin")),
+        conn: sqlite3.Connection = Depends(get_db),
+    ):
+        """仅 admin：列出用户（供设备绑定选择归属员工），绝不返回口令哈希。"""
+        where, params = [], []
+        if role:
+            where.append("role = ?")
+            params.append(role)
+        clause = (" WHERE " + " AND ".join(where)) if where else ""
+        rows = conn.execute(
+            f"SELECT id, username, display_name, role, is_active FROM users{clause} ORDER BY id", params
+        ).fetchall()
+        items = [{"id": int(r["id"]), "username": r["username"], "display_name": r["display_name"],
+                  "role": r["role"], "is_active": bool(r["is_active"])} for r in rows]
+        return {"items": items, "total": len(items)}
+
     @app.post("/api/v1/tokens", status_code=201)
     def create_token(
         body: TokenCreateRequest,
@@ -473,7 +500,8 @@ def create_app(
         target_user_id = body.user_id if body.user_id is not None else int(user["id"])
         if user["role"] == "employee" and target_user_id != int(user["id"]):
             raise HTTPException(403, "员工只能为本人签发 Token")
-        target = conn.execute("SELECT * FROM users WHERE id=?", (target_user_id,)).fetchone()
+        target = conn.execute(
+            "SELECT id, username, display_name, role, is_active FROM users WHERE id=?", (target_user_id,)).fetchone()
         if not target:
             raise HTTPException(404, "目标用户不存在")
         if body.label is not None and len(body.label) > 60:
@@ -508,7 +536,7 @@ def create_app(
 
     @app.delete("/api/v1/tokens/{token_id}")
     def revoke_token(
-        token_id: int,
+        token_id: Annotated[int, ApiPath(ge=1, le=2**62)],
         user: dict = Depends(require_role("employee", "admin")),
         conn: sqlite3.Connection = Depends(get_db),
     ):
@@ -611,6 +639,12 @@ def create_app(
             raise HTTPException(422, "每日计数 Schema 校验失败: " + "; ".join(errs))
         if payload["scanned_total"] != payload["low"] + payload["medium"] + payload["high"]:
             raise HTTPException(422, "scanned_total 必须等于 low + medium + high")
+        try:
+            stat_date = datetime.strptime(payload["date"], "%Y-%m-%d").date()
+        except ValueError:
+            raise HTTPException(422, "date 必须为合法的 YYYY-MM-DD 日期")
+        if stat_date > datetime.now(TZ8).date() + timedelta(days=1):
+            raise HTTPException(422, "date 不能是未来日期")
         now = _now()
         with immediate(conn):
             conn.execute(
@@ -652,14 +686,15 @@ def create_app(
     # ================================================================== 6. alerts 检索与处置
     @app.get("/api/v1/alerts")
     def list_alerts(
-        risk_level: str | None = Query(default=None),
-        status: str | None = Query(default=None),
-        sender_domain: str | None = Query(default=None),
-        start: str | None = Query(default=None),
-        end: str | None = Query(default=None),
+        risk_level: Literal["MEDIUM", "HIGH"] | None = Query(default=None),
+        status: Literal["pending", "appealed", "confirmed_malicious", "false_positive"] | None = Query(default=None),
+        sender_domain: str | None = Query(default=None, max_length=253),
+        start: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}-\d{2}([T ].*)?$"),
+        end: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}-\d{2}([T ].*)?$"),
+        include: Literal["retro_tagged"] | None = Query(default=None),
         retro_tagged: bool = Query(default=False),
         limit: int = Query(default=100, ge=1, le=500),
-        offset: int = Query(default=0, ge=0),
+        offset: int = Query(default=0, ge=0, le=1_000_000),
         user: dict = Depends(get_current_user),
         conn: sqlite3.Connection = Depends(get_db),
     ):
@@ -681,9 +716,10 @@ def create_app(
             where.append("a.created_at >= ?")
             params.append(start)
         if end:
+            # 裸日期（YYYY-MM-DD）按当天最后一秒处理，避免 "<= 2026-12-17" 漏掉当天全部告警
             where.append("a.created_at <= ?")
-            params.append(end)
-        if retro_tagged:
+            params.append(end + "T23:59:59" if len(end) == 10 else end)
+        if retro_tagged or include == "retro_tagged":
             where.append("EXISTS (SELECT 1 FROM alert_retro_tags t WHERE t.alert_id = a.id AND t.processed = 0)")
         clause = (" WHERE " + " AND ".join(where)) if where else ""
         total = int(conn.execute(f"SELECT COUNT(*) AS n FROM alerts a{clause}", params).fetchone()["n"])
@@ -694,7 +730,7 @@ def create_app(
 
     @app.get("/api/v1/alerts/{alert_id}")
     def get_alert(
-        alert_id: int,
+        alert_id: Annotated[int, ApiPath(ge=1, le=2**62)],
         user: dict = Depends(get_current_user),
         conn: sqlite3.Connection = Depends(get_db),
     ):
@@ -707,7 +743,7 @@ def create_app(
 
     @app.patch("/api/v1/alerts/{alert_id}/verdict")
     def patch_verdict(
-        alert_id: int,
+        alert_id: Annotated[int, ApiPath(ge=1, le=2**62)],
         body: VerdictRequest,
         user: dict = Depends(get_current_user),
         conn: sqlite3.Connection = Depends(get_db),
@@ -735,9 +771,15 @@ def create_app(
                                        target=str(alert_id), detail=body.reason or "")
             return {"id": alert_id, "verdict_status": "appealed", "action": "appeal", "published_rule_version": None}
 
-        # admin
-        if action not in allowed_actions or action == "appeal":
+        # admin：状态机约束——终态（confirmed_malicious / false_positive）不可反复改判；误报不可拉黑
+        if action == "appeal":
             raise HTTPException(403, "管理员仅可执行确认恶意、标记误报或一键拉黑")
+        cur_status = row["verdict_status"]
+        if action in ("confirm_malicious", "false_positive") and cur_status in (
+                "confirmed_malicious", "false_positive"):
+            raise HTTPException(409, f"告警已处置（{cur_status}），不可重复改判")
+        if action == "blocklist" and cur_status == "false_positive":
+            raise HTTPException(409, "已标记误报的告警不可拉黑")
         if action in ("confirm_malicious", "false_positive"):
             new_status = "confirmed_malicious" if action == "confirm_malicious" else "false_positive"
             with immediate(conn):
@@ -774,11 +816,25 @@ def create_app(
                 raise HTTPException(500, "规则包未初始化")
             current = json.loads(cur_row["payload_json"])
             new_bl = json.loads(json.dumps(current["blacklists"]))
+            added = 0
             for typ, val in entries:
                 bl_key = "sender_domains" if typ == "sender_domain" else "attachment_sha256"
                 bucket = new_bl.setdefault(bl_key, [])
                 if val not in bucket:
                     bucket.append(val)
+                    added += 1
+            if added == 0:
+                # 黑名单无新增（重复拉黑）：不重复发版，只把告警置 confirmed_malicious
+                conn.execute(
+                    "UPDATE alerts SET verdict_status='confirmed_malicious', verdict_reason=?, verdict_at=?,"
+                    " verdict_by=?, updated_at=? WHERE id=?",
+                    (body.reason, now, user["id"], now, alert_id),
+                )
+                audit_mod.append_audit(conn, actor=user["username"], actor_role=user["role"],
+                                       action="alert.blocklist", target=str(alert_id),
+                                       detail=f"already_blacklisted; entries={len(entries)}")
+                return {"id": alert_id, "verdict_status": "confirmed_malicious", "action": "blocklist",
+                        "published_rule_version": None, "retro_tagged_count": 0}
             new_version = bump_patch(cur_row["version"])
             new_pkg = build_package(new_version, current["rules"], new_bl, updated_at=now,
                                     change_note=f"一键拉黑自动发布（告警 {alert_id}）")
@@ -882,7 +938,7 @@ def create_app(
     @app.get("/api/v1/rules/history")
     def rules_history(
         limit: int = Query(default=100, ge=1, le=500),
-        offset: int = Query(default=0, ge=0),
+        offset: int = Query(default=0, ge=0, le=1_000_000),
         user: dict = Depends(require_role("admin", "auditor")),
         conn: sqlite3.Connection = Depends(get_db),
     ):
@@ -946,7 +1002,7 @@ def create_app(
     @app.get("/api/v1/audit/logs")
     def audit_logs(
         limit: int = Query(default=100, ge=1, le=500),
-        offset: int = Query(default=0, ge=0),
+        offset: int = Query(default=0, ge=0, le=1_000_000),
         user: dict = Depends(require_role("auditor")),
         conn: sqlite3.Connection = Depends(get_db),
     ):
@@ -980,6 +1036,8 @@ def create_app(
     ):
         seq = body.seq_id if body else None
         h = body.entry_hash if body else None
+        if (seq is None) != (h is None):
+            raise HTTPException(422, "seq_id 与 entry_hash 必须成对提供（只给一半会跳过锚点比对）")
         return audit_mod.verify_chain(conn, anchor_seq=seq, anchor_hash=h)
 
     # ================================================================== 10. 评测报告
@@ -988,11 +1046,11 @@ def create_app(
         """返回 sandbox-eval/evaluation-report.json 的内容；文件缺失时 available=false。"""
         path = EVALUATION_REPORT_PATH
         if not path.exists():
-            return {"available": False, "detail": f"评测报告不存在: {path}"}
+            return {"available": False, "detail": "评测报告尚未生成（缺少 evaluation-report.json）"}
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:  # noqa: BLE001
-            return {"available": False, "detail": f"评测报告无法解析: {exc}"}
+            return {"available": False, "detail": "评测报告无法解析（文件损坏或格式不对）"}
         if not isinstance(data, dict):
             return {"available": False, "detail": "评测报告格式异常"}
         out = dict(data)

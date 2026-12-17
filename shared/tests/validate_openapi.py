@@ -17,6 +17,8 @@ EXPECTED_PATHS = {
     "/api/v1/auth/login",
     "/api/v1/tokens",
     "/api/v1/tokens/{id}",
+    "/api/v1/users",
+    "/api/v1/evaluation/report",
     "/api/v1/alerts",
     "/api/v1/alerts/{id}",
     "/api/v1/alerts/{id}/verdict",
@@ -87,7 +89,7 @@ def run_all() -> bool:
             assert op.get("responses"), f"{path} {method} 缺少 responses"
             assert op.get("summary"), f"{path} {method} 缺少 summary"
             operations.append(f"{method.upper()} {path}")
-    assert len(operations) == 18, f"操作数应为 18，实际 {len(operations)}"
+    assert len(operations) == 20, f"操作数应为 20，实际 {len(operations)}"
 
     # 每个操作必须声明鉴权（login 显式公开）
     for path, methods in doc["paths"].items():
@@ -109,4 +111,4 @@ def run_all() -> bool:
 
 if __name__ == "__main__":
     run_all()
-    print("shared/openapi.yaml 校验通过：OpenAPI 3.1、15 个路径、18 个操作、全部 $ref 可解析")
+    print("shared/openapi.yaml 校验通过：OpenAPI 3.1、17 个路径、20 个操作、全部 $ref 可解析")

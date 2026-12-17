@@ -127,7 +127,10 @@ function scoreScale(score: number | undefined): string {
   return `scaleX(${n.toFixed(3)})`
 }
 
+let reqSeq = 0
+
 async function load() {
+  const seq = ++reqSeq
   loading.value = true
   errorMsg.value = ''
   try {
@@ -139,12 +142,25 @@ async function load() {
     if (filters.sender_domain.trim()) q.set('sender_domain', filters.sender_domain.trim())
     if (filters.retro_tagged) q.set('retro_tagged', 'true')
     const data = await api<{ items: any[]; total: number }>(`/api/v1/alerts?${q.toString()}`)
+    if (seq !== reqSeq) return // 旧请求晚到：丢弃，避免覆盖新筛选结果
+    // 数据变少后当前页可能越界：回到最后一个有效页重拉
+    if (data.total > 0 && offset.value >= data.total) {
+      offset.value = Math.floor((data.total - 1) / limit) * limit
+      void load()
+      return
+    }
+    if (data.total === 0 && offset.value !== 0) {
+      offset.value = 0
+      void load()
+      return
+    }
     items.value = data.items
     total.value = data.total
   } catch (e: any) {
+    if (seq !== reqSeq) return
     errorMsg.value = e?.message || '加载失败'
   } finally {
-    loading.value = false
+    if (seq === reqSeq) loading.value = false
   }
 }
 
@@ -203,9 +219,13 @@ async function patchVerdict(action: string, reason?: string) {
       body: JSON.stringify({ action, reason: reason || null }),
     })
     if (action === 'blocklist') {
-      message.success(
-        `已一键拉黑并发布规则版本 ${res.published_rule_version}，回溯标记 ${res.retro_tagged_count ?? 0} 条历史告警`
-      )
+      if (res.published_rule_version) {
+        message.success(
+          `已一键拉黑并发布规则版本 ${res.published_rule_version}，回溯标记 ${res.retro_tagged_count ?? 0} 条历史告警`
+        )
+      } else {
+        message.success('该指标已在黑名单中，告警已置为已确认恶意（未重复发版）')
+      }
     } else {
       message.success('处置成功')
     }
@@ -275,7 +295,7 @@ const activeChip = computed(() => {
   if (filters.status === 'pending' && !filters.risk_level && !filters.retro_tagged) return 'pending'
   if (filters.status === 'appealed' && !filters.risk_level && !filters.retro_tagged) return 'appealed'
   if (filters.retro_tagged && !filters.risk_level && !filters.status) return 'retro'
-  return ''
+  return 'custom'
 })
 
 function applyQuickChip(preset: 'all' | 'high' | 'medium' | 'pending' | 'appealed' | 'retro') {
@@ -327,6 +347,7 @@ onMounted(() => {
           <button type="button" class="chip-btn" :class="{ 'is-active': activeChip === 'all' }" @click="applyQuickChip('all')">全部</button>
           <button type="button" class="chip-btn" :class="{ 'is-active': activeChip === 'pending' }" @click="applyQuickChip('pending')">待处理</button>
           <button type="button" class="chip-btn" :class="{ 'is-active': activeChip === 'high' }" @click="applyQuickChip('high')">高危</button>
+          <button type="button" class="chip-btn" :class="{ 'is-active': activeChip === 'medium' }" @click="applyQuickChip('medium')">中危</button>
           <button type="button" class="chip-btn" :class="{ 'is-active': activeChip === 'appealed' }" @click="applyQuickChip('appealed')">已申诉</button>
           <button type="button" class="chip-btn" :class="{ 'is-active': activeChip === 'retro' }" @click="applyQuickChip('retro')">黑名单关联</button>
         </div>
@@ -374,10 +395,6 @@ onMounted(() => {
               @click="openDetail(it)"
               @keydown.enter.self="openDetail(it)"
               @keydown.space.self.prevent="openDetail(it)"
-            >
-              class="clickable"
-              :class="{ 'row-high': it.verdict?.risk_level === 'HIGH' }"
-              @click="openDetail(it)"
             >
               <td class="mono">#{{ it.id }}</td>
               <td class="small mono muted">{{ fmtTime(it.created_at) }}</td>
@@ -536,10 +553,6 @@ onMounted(() => {
                 @keydown.enter.prevent="copyField(selected.local_case_id, '本机定位编号')"
                 @keydown.space.prevent="copyField(selected.local_case_id, '本机定位编号')"
               >
-                class="copyable"
-                title="点击复制，在员工本机执行 phishguard lookup 反查"
-                @click="copyField(selected.local_case_id, '本机定位编号')"
-              >
                 {{ selected.local_case_id }}
               </span>
             </div>
@@ -649,15 +662,24 @@ onMounted(() => {
               <NButton type="primary" :loading="acting" @click="openAppeal">误报申诉</NButton>
             </template>
             <template v-if="role === 'admin'">
-              <NButton type="warning" :loading="acting" @click="confirmAction('blocklist')">
-                拉黑同类
-              </NButton>
-              <NButton type="primary" :loading="acting" @click="confirmAction('confirm_malicious')">
-                确认钓鱼
-              </NButton>
-              <NButton secondary :loading="acting" @click="confirmAction('false_positive')">
-                标为误报
-              </NButton>
+              <template v-if="selected.verdict_status === 'pending' || selected.verdict_status === 'appealed'">
+                <NButton type="warning" :loading="acting" @click="confirmAction('blocklist')">
+                  拉黑同类
+                </NButton>
+                <NButton type="primary" :loading="acting" @click="confirmAction('confirm_malicious')">
+                  确认钓鱼
+                </NButton>
+                <NButton secondary :loading="acting" @click="confirmAction('false_positive')">
+                  标为误报
+                </NButton>
+              </template>
+              <template v-else-if="selected.verdict_status === 'confirmed_malicious'">
+                <span class="muted small">已确认恶意</span>
+                <NButton type="warning" secondary :loading="acting" @click="confirmAction('blocklist')">
+                  拉黑同类
+                </NButton>
+              </template>
+              <span v-else class="muted small">已标记误报，不可再处置</span>
             </template>
             <span v-if="role === 'auditor'" class="muted small">审计员只读，不可处置</span>
             <NButton quaternary @click="detailOpen = false">关闭</NButton>

@@ -21,6 +21,30 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CLIENT_DDL = REPO_ROOT / "shared" / "ddl" / "client_sqlite.sql"
 
 
+def read_cached_rules(db_path: str | Path) -> dict | None:
+    """只读取本地 rule_cache 里的规则包（sync-rules 拉下来的）；没有则 None，不建库。"""
+    p = Path(db_path)
+    if not p.exists():
+        return None
+    try:
+        conn = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=5)
+    except sqlite3.Error:
+        return None
+    try:
+        row = conn.execute("SELECT payload_json FROM rule_cache WHERE id=1").fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        conn.close()
+    if not row or not row[0]:
+        return None
+    try:
+        pkg = json.loads(row[0])
+    except (TypeError, ValueError):
+        return None
+    return pkg if isinstance(pkg, dict) else None
+
+
 def _now_iso() -> str:
     return datetime.now(TZ8).isoformat(timespec="seconds")
 
@@ -45,6 +69,20 @@ class LocalStore:
 
     def close(self) -> None:
         self.conn.close()
+
+    def cached_rules_pkg(self) -> dict | None:
+        """本地 rule_cache 里的规则包（sync-rules 已拉取）；没有则 None。"""
+        try:
+            row = self.conn.execute("SELECT payload_json FROM rule_cache WHERE id=1").fetchone()
+        except sqlite3.Error:
+            return None
+        if not row or not row["payload_json"]:
+            return None
+        try:
+            pkg = json.loads(row["payload_json"])
+        except (TypeError, ValueError):
+            return None
+        return pkg if isinstance(pkg, dict) else None
 
     # ---------- 定位号序号 ----------
     def next_case_id(self, local_mail_hash: str, when: datetime | None = None) -> str:
@@ -80,7 +118,7 @@ class LocalStore:
             return {"duplicate": True, "id": existing["id"], "state": existing["state"],
                     "local_case_id": existing["local_case_id"], "file": str(p)}
 
-        rules_pkg = rules_pkg or load_rules()
+        rules_pkg = rules_pkg or self.cached_rules_pkg() or load_rules()
         now = _now_iso()
         case_id = self.next_case_id(local_hash)
         prio = priority if priority in (1, 2) else (1 if ingest_source in ("imap_idle", "imap_poll") else 2)

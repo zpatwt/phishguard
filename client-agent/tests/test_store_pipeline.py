@@ -106,3 +106,32 @@ def test_no_sensitive_raw_fields_in_alert(rules_pkg, sample_bytes):
         assert "employee@corp-finance.com" not in s
         assert "@" not in s.replace("token=", "")
         assert ".pdf.exe" not in s and "invoice.pdf" not in s
+
+
+def test_rule_cache_takes_precedence_over_bundled_rules(tmp_path):
+    """sync-rules 写入 rule_cache 后，后续 import 的判分要用缓存的规则包（版本号随包走）。"""
+    from phishguard.rules_engine import load_rules as _load
+    from phishguard.store import read_cached_rules
+
+    db = tmp_path / "cached.sqlite3"
+    store = LocalStore(db)
+    try:
+        pkg = _load()
+        pkg = dict(pkg)
+        pkg["version"] = "v9.9.9"
+        store.conn.execute(
+            "INSERT INTO rule_cache (id, version, sha256, etag, payload_json, updated_at)"
+            " VALUES (1, ?, ?, ?, ?, datetime('now'))",
+            ("v9.9.9", "a" * 64, '"v9.9.9"', json.dumps(pkg, ensure_ascii=False)),
+        )
+        store.conn.commit()
+        assert (read_cached_rules(db) or {}).get("version") == "v9.9.9"
+        res = store.process_file(_sample("M-15"))
+        row = store.conn.execute(
+            "SELECT queued_payload FROM mail_queue WHERE local_case_id=?", (res["local_case_id"],)
+        ).fetchone()
+        payload = json.loads(row["queued_payload"])
+        assert payload["rule_bundle_version"] == "v9.9.9"
+    finally:
+        store.close()
+    assert read_cached_rules(tmp_path / "no-such.sqlite3") is None

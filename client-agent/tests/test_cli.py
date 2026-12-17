@@ -304,3 +304,13 @@ def test_run_one_shot_calls_all_steps(monkeypatch, cfg_home, tmp_path, capsys):
     assert rc == 0
     out = capsys.readouterr().out
     assert "规则" in out and "上报" in out and "日计数" in out
+
+
+def test_global_db_flag_before_subcommand_is_honored(tmp_path, cfg_home):
+    """`phishguard --db X <子命令>`：子命令的 --db 默认值不得覆盖全局 --db。"""
+    manifest = json.loads((REPO_ROOT / "sandbox-eval" / "dataset" / "manifest.json").read_text(encoding="utf-8"))
+    sample = next(s for s in manifest["samples"] if s["id"] == "M-15")
+    db = tmp_path / "global-db.sqlite3"
+    rc = cli.main(["--db", str(db), "import", str(REPO_ROOT / "sandbox-eval" / "dataset" / sample["file"])])
+    assert rc == 0
+    assert db.exists()

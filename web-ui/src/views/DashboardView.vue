@@ -44,6 +44,8 @@ interface Overview {
   scanned_total: number
   alerts_total: number
   high_risk_ratio: number
+  high_alerts_total?: number
+  disposed_total?: number
   confirmed_malicious_rate: number
   false_positive_rate: number
   trend_7d: TrendPoint[]
@@ -213,7 +215,7 @@ const spectrum = computed(() => {
   if (!s || s.scanned_total <= 0) {
     return { highPct: 0, medPct: 0, safePct: 100, highCount: 0, medCount: 0, safeCount: 0 }
   }
-  const highCount = Math.round(s.alerts_total * s.high_risk_ratio)
+  const highCount = s.high_alerts_total ?? Math.round(s.alerts_total * s.high_risk_ratio)
   const medCount = Math.max(0, s.alerts_total - highCount)
   const safeCount = Math.max(0, s.scanned_total - s.alerts_total)
   const total = s.scanned_total
@@ -227,22 +229,13 @@ const spectrum = computed(() => {
   }
 })
 
-/*
- * 分母都是「可判定集合」，但接口不直接回传已处置总数。
- * confirmed_malicious_rate 与 false_positive_rate 同除 disposed，两者同时为 0 即 disposed == 0，
- * 此时比例未定义，界面显示「—」而不是 0.0%（否则会被读成满分）。
- */
-const disposed = computed(() => {
-  const s = stats.value
-  if (!s) return 0
-  if (s.confirmed_malicious_rate === 0 && s.false_positive_rate === 0) return 0
-  return (
-    Math.round(s.alerts_total * s.confirmed_malicious_rate) +
-    Math.round(s.alerts_total * s.false_positive_rate)
-  )
-})
+/* 已处置条数由接口直接给出（disposed_total）；旧接口无此字段时退回 0，不再用比率反推。
+ * 比率同时为 0 时显示「—」而不是 0.0%。 */
+const disposed = computed(() => stats.value?.disposed_total ?? 0)
 const highAlertCount = computed(() =>
-  stats.value ? Math.round(stats.value.alerts_total * stats.value.high_risk_ratio) : 0
+  stats.value
+    ? (stats.value.high_alerts_total ?? Math.round(stats.value.alerts_total * stats.value.high_risk_ratio))
+    : 0
 )
 
 function pct(v: number | undefined | null): string {
@@ -482,6 +475,11 @@ async function load() {
     errorAt.value = Date.now()
     /* 加载失败时不再展示旧数据，避免把过期数字当成当前状态 */
     stats.value = null
+    // v-if 会卸载图表容器：旧实例必须释放置空，否则恢复后 setOption 打在已脱离的 canvas 上
+    trendChart?.dispose()
+    trendChart = null
+    dimChart?.dispose()
+    dimChart = null
   } finally {
     loading.value = false
   }

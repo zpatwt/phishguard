@@ -51,7 +51,11 @@ def new_agent_token() -> str:
 
 
 def new_pair_token() -> str:
-    return secrets.token_urlsafe(32)
+    # 不以 '-' 开头：CLI 里 `--token <值>` 以 '-' 开头会被 argparse 当选项
+    while True:
+        value = secrets.token_urlsafe(32)
+        if not value.startswith("-"):
+            return value
 
 
 CLIENT_ID_RE = re.compile(r"^[A-Za-z0-9._-]{3,64}$")

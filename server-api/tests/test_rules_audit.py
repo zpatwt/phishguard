@@ -160,3 +160,21 @@ def test_audit_whole_chain_recomputed_anchor_mismatch(client, app):
     assert v["valid"] is True  # 整链重算后内部一致
     v = client.post("/api/v1/audit/verify", json={"seq_id": anchor["seq_id"], "entry_hash": anchor["entry_hash"]}, headers=h_auditor).json()
     assert v["valid"] is False and v["anchor_match"] is False and v["reason"] == "anchor_mismatch" and v["first_invalid_seq"] == anchor["seq_id"]
+
+
+def test_audit_verify_anchor_pair_and_bounds_are_422(client):
+    h_auditor = login(client, "auditor")
+    h_admin = login(client, "admin")
+    # 只给一半锚点 → 422（不再静默跳过锚点比对）
+    assert client.post("/api/v1/audit/verify", json={"seq_id": 1}, headers=h_auditor).status_code == 422
+    assert client.post("/api/v1/audit/verify", json={"entry_hash": "0" * 64}, headers=h_auditor).status_code == 422
+    # 超大整数 / 非法哈希 → 422 而非 500
+    assert client.post("/api/v1/audit/verify", json={"seq_id": 10**26, "entry_hash": "0" * 64},
+                       headers=h_auditor).status_code == 422
+    assert client.post("/api/v1/audit/verify", json={"seq_id": 1, "entry_hash": "not-a-hash"},
+                       headers=h_auditor).status_code == 422
+    assert client.get(f"/api/v1/alerts/{10**26}", headers=h_admin).status_code == 422
+    assert client.patch(f"/api/v1/alerts/{10**26}/verdict", json={"action": "confirm_malicious"},
+                        headers=h_admin).status_code == 422
+    assert client.get("/api/v1/alerts?offset=99999999999999999999999", headers=h_admin).status_code == 422
+    assert client.delete(f"/api/v1/tokens/{10**26}", headers=h_admin).status_code == 422

@@ -67,13 +67,14 @@ def main() -> int:
     base_cmd = cmd + ["--db", str(db)]
 
     def run(*argv: str) -> None:
-        print("[seed] $ phishguard", " ".join(argv))
+        # Token 用 --token=<值> 形式：值以 '-' 开头时，空格分隔会被 argparse 当选项
+        print("[seed] $ phishguard", " ".join(argv).replace(token, "***"))
         subprocess.run(base_cmd + list(argv), check=True)
 
-    run("import", args.dataset, "--client-id", cid)
-    run("sync-rules", "--server", base, "--token", token)
-    run("deliver", "--server", base, "--token", token)
-    run("daily", "--server", base, "--token", token, "--client-id", cid)
+    run("import", args.dataset, f"--client-id={cid}")
+    run("sync-rules", f"--server={base}", f"--token={token}")
+    run("deliver", f"--server={base}", f"--token={token}")
+    run("daily", f"--server={base}", f"--token={token}", f"--client-id={cid}")
 
     print(f"[seed] done: client_id={cid}")
     return 0

@@ -1,7 +1,7 @@
 # 核心 API 契约（v1.0 冻结）
 
 > 冻结契约 · 改动需全组同意。来源：D2 需求规格说明书 v4.0 §3.5，与 `schemas/*.schema.json`、`rules.json` 配套使用。
-> 本文件定义 9 组接口（共 15 个路径 / 18 个操作），客户端、服务端、Web 前端一律以此为准。OpenAPI 3.1 形态见 `shared/openapi.yaml`，双库物理结构见 `shared/ddl/*.sql`。
+> 本文件定义 9 组接口（共 17 个路径 / 20 个操作），客户端、服务端、Web 前端一律以此为准。OpenAPI 3.1 形态见 `shared/openapi.yaml`，双库物理结构见 `shared/ddl/*.sql`。
 
 ## 0. 通用约定
 
@@ -26,7 +26,7 @@
 | # | 接口组 | 方法 | 路径 | 鉴权 / 角色 |
 | --- | --- | --- | --- | --- |
 | 1 | 登录 | POST | `/api/v1/auth/login` | 公开 |
-| 2 | Agent Token 管理 | GET / POST / DELETE | `/api/v1/tokens`、`/api/v1/tokens/{id}` | Web JWT：员工（仅本人）/ 管理员（任意用户） |
+| 2 | Agent Token 与用户列表 | GET / POST / DELETE | `/api/v1/tokens`、`/api/v1/tokens/{id}`、`/api/v1/users` | Web JWT：员工（仅本人）/ 管理员（任意用户）；`/api/v1/users` 仅管理员 |
 | 3 | 告警上报 | POST | `/api/v1/alerts` | Agent Token |
 | 4 | 每日计数上报 | POST | `/api/v1/stats/daily` | Agent Token |
 | 5 | 规则热同步 | GET | `/api/v1/rules/latest` | Agent Token |
@@ -78,6 +78,7 @@
 {"id": 3, "client_id": "pg-dev-7a3b9c12", "label": "工位电脑", "user_id": 1, "token": "<明文，仅此一次>", "created_at": "2026-12-15T10:00:00+08:00"}
 ```
 - 吊销响应 `200`：`{"id": 3, "revoked": true}`；吊销后该 Token 调用任何 Agent 接口均返回 `401`。
+- `GET /api/v1/users`（仅 `admin`，员工/审计员 `403`）：设备绑定弹窗选归属员工用。支持可选筛选 `role`（`employee`/`admin`/`auditor`），响应 `200` 返回 `{items: [{id, username, display_name, role, is_active}], total}`；**绝不返回口令哈希**。不提供在线创建/停用/改角色（仍由运维脚本完成）。
 
 ### 2.3 `POST /api/v1/alerts`
 
@@ -195,3 +196,9 @@
 {"valid": true, "checked_entries": 10, "first_invalid_seq": null, "reason": null, "anchor_match": true}
 ```
 - 哈希链：`entry_hash = sha256(canonical_json(seq_id, ts, actor, actor_role, action, target, detail, prev_hash))`，首条 `prev_hash` 为 64 个 `"0"`；可检出内容篡改、中间删行、锚点失配、整链重算或尾截断。**并发硬约束**：所有审计写入事务须使用 SQLite `BEGIN IMMEDIATE` 排他写锁强串行化，杜绝并发分叉。
+
+### 2.10 `GET /api/v1/evaluation/report`
+
+- 鉴权：Web JWT（任意已登录角色）。
+- 返回 `sandbox-eval/evaluation-report.json` 的内容并附加 `available: true`；文件不存在或无法解析时返回 `{"available": false, "detail": "..."}`（不暴露服务器文件路径）。
+- `POST /api/v1/audit/verify` 的 `seq_id` 与 `entry_hash` 必须成对提供，只给一半返回 `422`。

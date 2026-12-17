@@ -3,7 +3,7 @@ import { computed, onMounted, ref, shallowRef } from 'vue'
 import {
   NButton,
   NInput,
-  NInputNumber,
+  NSelect,
   NModal,
   NTabPane,
   NTabs,
@@ -34,6 +34,23 @@ const saving = shallowRef(false)
 const tokenModalOpen = shallowRef(false)
 const newLabel = shallowRef('')
 const newUserId = shallowRef<number | null>(null)
+const users = ref<Array<{ id: number; username: string; display_name: string; role: string; is_active: boolean }>>([])
+const userOptions = computed(() =>
+  users.value
+    .filter((u) => u.is_active)
+    .map((u) => ({
+      label:
+        u.role === 'employee'
+          ? `${u.username}（${u.display_name}） · ID ${u.id}`
+          : `${u.username}（${u.display_name}） · ${u.role} · ID ${u.id}`,
+      value: u.id,
+    })),
+)
+const userNameById = computed(() => {
+  const m: Record<number, string> = {}
+  for (const u of users.value) m[u.id] = u.username
+  return m
+})
 const creating = shallowRef(false)
 const created = ref<{
   client_id: string
@@ -125,7 +142,7 @@ async function loadHistory() {
 async function loadTokens() {
   if (role.value === 'auditor') return
   try {
-    const data = await api<{ items: any[] }>('/api/v1/tokens?limit=200')
+    const data = await api<{ items: any[] }>('/api/v1/tokens?limit=200&include_revoked=true')
     tokens.value = data.items
   } catch (e: any) {
     message.error(e?.message || '加载设备列表失败')
@@ -134,7 +151,9 @@ async function loadTokens() {
 
 async function loadAll() {
   loading.value = true
-  await Promise.all([loadRules(), loadHistory(), loadTokens()])
+  const tasks: Promise<unknown>[] = [loadRules(), loadHistory(), loadTokens()]
+  if (isAdmin.value) tasks.push(loadUsers())
+  await Promise.all(tasks)
   loading.value = false
 }
 
@@ -198,11 +217,21 @@ function rollback(target: string) {
   })
 }
 
+async function loadUsers() {
+  try {
+    const res = await api<any>('/api/v1/users')
+    users.value = res.items || []
+  } catch (e: any) {
+    message.error(e?.message || '加载用户列表失败')
+  }
+}
+
 function openCreateToken() {
   newLabel.value = ''
   newUserId.value = null
   created.value = null
   tokenModalOpen.value = true
+  if (isAdmin.value) void loadUsers()
 }
 
 async function createToken() {
@@ -309,7 +338,7 @@ onMounted(loadAll)
               </td>
               <td class="small mono muted">{{ fmtTime(t.created_at) }}</td>
               <td>
-                <NButton size="tiny" secondary type="error" @click="revoke(t)">吊销</NButton>
+                <NButton size="tiny" secondary type="error" :disabled="t.revoked" @click="revoke(t)">吊销</NButton>
               </td>
             </tr>
           </tbody>
@@ -562,7 +591,12 @@ onMounted(loadAll)
                   <td class="mono">{{ t.id }}</td>
                   <td class="mono">{{ t.client_id }}</td>
                   <td>{{ t.label || '—' }}</td>
-                  <td class="tabular">{{ t.user_id }}</td>
+                  <td class="tabular">
+                    {{ t.user_id }}
+                    <span v-if="userNameById[t.user_id]" class="muted small">
+                      · {{ userNameById[t.user_id] }}
+                    </span>
+                  </td>
                   <td>
                     <span
                       class="tag"
@@ -573,7 +607,7 @@ onMounted(loadAll)
                   </td>
                   <td class="small mono muted">{{ fmtTime(t.created_at) }}</td>
                   <td>
-                    <NButton size="tiny" secondary type="error" @click="revoke(t)">吊销</NButton>
+                    <NButton size="tiny" secondary type="error" :disabled="t.revoked" @click="revoke(t)">吊销</NButton>
                   </td>
                 </tr>
               </tbody>
@@ -618,12 +652,13 @@ onMounted(loadAll)
             <NInput v-model:value="newLabel" placeholder="如 我的办公电脑" maxlength="60" />
           </div>
           <div v-if="isAdmin" class="filter-item">
-            归属员工编号（可选，默认本人）
-            <NInputNumber
+            归属员工（可选，默认本人）
+            <NSelect
               v-model:value="newUserId"
-              :min="1"
-              placeholder="员工数字 ID"
-              style="width: 100%"
+              :options="userOptions"
+              placeholder="留空 = 归属本人；或选一个员工"
+              clearable
+              filterable
             />
           </div>
         </div>

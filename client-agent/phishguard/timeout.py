@@ -43,14 +43,21 @@ def scan_isolated(raw: bytes, *, rules_path: str | Path | None = None, timeout: 
     deadline = time.monotonic() + timeout
     result: Any = None
     got = False
+    eof = False
     try:
         if parent.poll(max(0.0, deadline - time.monotonic())):
-            result = parent.recv()
-            got = True
+            try:
+                result = parent.recv()
+                got = True
+            except EOFError:  # 子进程直接崩溃、没发任何消息
+                eof = True
         proc.join(max(0.0, deadline - time.monotonic()))
-        if not got and parent.poll(0.05):
-            result = parent.recv()
-            got = True
+        if not got and not eof and parent.poll(0.05):
+            try:
+                result = parent.recv()
+                got = True
+            except EOFError:
+                eof = True
     finally:
         if proc.is_alive():
             proc.terminate()
@@ -60,6 +67,8 @@ def scan_isolated(raw: bytes, *, rules_path: str | Path | None = None, timeout: 
             proc.join(1.0)
         parent.close()
     if not got:
+        if eof and proc.exitcode not in (0, None):
+            raise RuntimeError(f"扫描子进程异常退出（exitcode={proc.exitcode}）")
         raise HardTimeoutError(f"单封解析与检测超过 {timeout:g} 秒硬超时")
     status, payload = result
     if status == "error":

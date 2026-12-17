@@ -36,9 +36,9 @@ PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖
 | 维度 | 数字 |
 | --- | --- |
 | 检测规则 | 5 维 21 条 · 全白盒确定性评分 |
-| 自动化测试 | pytest 125 项（client 106 / server 19）+ 4 个契约校验 |
+| 自动化测试 | pytest 130 项（client 108 / server 22）+ 4 个契约校验 |
 | 标准评测集 | 32 封（20 恶意 / 10 正常 / 2 畸形）· 检出 20/20 · 误报 0/10 · 规则覆盖 21/21 |
-| API | 9 组 · 15 路径 · 18 操作（OpenAPI 3.1） |
+| API | 9 组 · 17 路径 · 20 操作（OpenAPI 3.1） |
 | 数据模型 | 客户端 SQLite 8 表 · 平台 14 表（WAL） |
 | 交付 | 一条命令：`./scripts/start-dev.sh` |
 
@@ -161,7 +161,7 @@ PhishGuard/
 │   └── tests/                 # 24 项 pytest
 ├── server-api/                # 平台 API（FastAPI + SQLite WAL）
 │   ├── app/
-│   │   ├── main.py            # 9 组 15 路径 18 操作 · 鉴权 / RBAC / 限流
+│   │   ├── main.py            # 9 组 17 路径 20 操作 · 鉴权 / RBAC / 限流
 │   │   ├── audit.py           # SHA-256 审计哈希链 · 锚点 · 校验
 │   │   ├── security.py        # bcrypt · JWT · Agent Token 哈希
 │   │   ├── db.py              # 建库 · 事务（BEGIN IMMEDIATE）
@@ -174,7 +174,7 @@ PhishGuard/
 ├── shared/                    # 冻结契约（唯一口径）
 │   ├── schemas/               # 3 个 JSON Schema
 │   ├── rules.json             # 5 维 21 条规则与黑白名单（v1.0.0）
-│   ├── openapi.yaml           # OpenAPI 3.1 · 15 路径 / 18 操作
+│   ├── openapi.yaml           # OpenAPI 3.1 · 17 路径 / 20 操作
 │   ├── ddl/                   # 客户端 8 表 / 平台 14 表
 │   ├── api-contract.md · rbac.md · state-machine.md · dirty-data.md
 │   └── tests/                 # validate.py 等契约门禁
@@ -228,12 +228,12 @@ PhishGuard/
 
 ## 📊 服务端 API 概览
 
-接口契约以 `shared/openapi.yaml` 为准，共 9 组 15 路径 18 个操作，核心能力如下：
+接口契约以 `shared/openapi.yaml` 为准，共 9 组 17 路径 20 个操作，核心能力如下：
 
 | 模块 | 能力 |
 | --- | --- |
 | 认证与账号 | `POST /api/v1/auth/login`：bcrypt 校验、按 IP 与用户名双桶限流、失败 10 次锁定 15 分钟；HS256 JWT 有效期 7200 秒；每次请求校验账号启用状态 |
-| 设备 Token | 签发 / 列表 / 吊销；`client_id` 格式 `pg-dev-<8位十六进制>`；列表绝不返回 Token 明文或哈希；员工仅可管理本人设备 |
+| 设备 Token | 签发 / 列表 / 吊销；`client_id` 格式 `pg-dev-<8位十六进制>`；列表绝不返回 Token 明文或哈希；员工仅可管理本人设备；`GET /api/v1/users` 仅管理员可查用户列表（设备绑定弹窗选归属员工） |
 | 告警接入 | `POST /api/v1/alerts` 支持 Agent Token，二次 Schema 校验，`(client_id, idempotency_key)` 幂等；写入告警、证据、附件脱敏元数据并归并跨端钓鱼战役 |
 | 告警检索与处置 | 按角色裁剪可见范围；状态机 `pending → appealed / confirmed_malicious / false_positive`；管理员一键拉黑在同一事务内提取发件域与附件 SHA256 写入黑名单、补丁位递增发布新规则版本并回溯标记历史告警 |
 | 规则管理 | `GET /api/v1/rules/latest` 支持 `ETag` / `If-None-Match` → 304；管理员发布、查看历史、回滚（以新版本发布旧内容）；`include=efficacy` 输出规则效能 |
@@ -262,14 +262,14 @@ PhishGuard/
 .venv/bin/python sandbox-eval/generate_dataset.py --check
 
 # 2) 自动化测试
-(cd client-agent && ../.venv/bin/python -m pytest -q)   # 106 passed
-(cd server-api && ../.venv/bin/python -m pytest -q)     # 19 passed
+(cd client-agent && ../.venv/bin/python -m pytest -q)   # 108 passed
+(cd server-api && ../.venv/bin/python -m pytest -q)     # 22 passed
 
 # 3) 32 封评测集端到端评测（输出混淆矩阵、检出率、误报率、P50/P95、规则覆盖）
 .venv/bin/python sandbox-eval/run_evaluation.py --out sandbox-eval/evaluation-report.json
 ```
 
-也可用 Makefile 一条命令跑：`make validate`（契约校验）· `make test`（校验 + 125 项 pytest）· `make eval`（32 封评测）· `make run`（一键启动）· `make help` 看全部。
+也可用 Makefile 一条命令跑：`make validate`（契约校验）· `make test`（校验 + 130 项 pytest）· `make eval`（32 封评测）· `make run`（一键启动）· `make help` 看全部。
 
 当前评测结果（规则包 `v1.0.0`，32 封 = 20 恶意 + 10 正常 + 2 畸形）：
 
@@ -305,7 +305,7 @@ PhishGuard/
 欢迎 Issue / PR！提交前请确认：
 
 1. `shared/` 契约是唯一口径 —— 改动后跑 `shared/tests/validate*.py` 与 `generate_dataset.py --check`；
-2. 回归通过 —— 两端 pytest 125 项，`run_evaluation.py` 的 TP=20 / FP=0 应保持不变；
+2. 回归通过 —— 两端 pytest 130 项，`run_evaluation.py` 的 TP=20 / FP=0 应保持不变；
 3. 启动冒烟 —— `./scripts/start-dev.sh` 能起，`http://127.0.0.1:8000` 可登录。
 
 ## 📚 文档

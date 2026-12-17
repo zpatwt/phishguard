@@ -229,3 +229,39 @@ def test_alert_list_sender_domain_substring_filter(client):
     assert client.get("/api/v1/alerts?sender_domain=OTHER-PHISH", headers=h_admin).json()["total"] == 1
     # 不存在的关键字返回空
     assert client.get("/api/v1/alerts?sender_domain=no-such-domain", headers=h_admin).json()["total"] == 0
+
+
+def test_verdict_admin_state_machine_and_input_validation(client):
+    h_admin, h_alice, h_bob, h_auditor, t_alice, t_bob = _setup(client)
+    r = submit_alert(client, t_alice["token"], make_alert(t_alice["client_id"], 20, sender_domain="sm-1.top"))
+    aid = r.json()["id"]
+
+    # 非法 action → 422（不再是 403）；多余字段 / reason 超长 → 422
+    assert client.patch(f"/api/v1/alerts/{aid}/verdict", json={"action": "nope"}, headers=h_admin).status_code == 422
+    assert client.patch(f"/api/v1/alerts/{aid}/verdict",
+                        json={"action": "confirm_malicious", "extra": 1}, headers=h_admin).status_code == 422
+    assert client.patch(f"/api/v1/alerts/{aid}/verdict",
+                        json={"action": "confirm_malicious", "reason": "x" * 501}, headers=h_admin).status_code == 422
+
+    # 终态不可反复改判
+    assert client.patch(f"/api/v1/alerts/{aid}/verdict",
+                        json={"action": "confirm_malicious"}, headers=h_admin).status_code == 200
+    assert client.patch(f"/api/v1/alerts/{aid}/verdict",
+                        json={"action": "false_positive"}, headers=h_admin).status_code == 409
+    assert client.patch(f"/api/v1/alerts/{aid}/verdict",
+                        json={"action": "confirm_malicious"}, headers=h_admin).status_code == 409
+
+    # 拉黑后再拉黑：黑名单无新增 → 不重复发版
+    r = client.patch(f"/api/v1/alerts/{aid}/verdict", json={"action": "blocklist"}, headers=h_admin)
+    assert r.status_code == 200 and r.json()["published_rule_version"] == "v1.0.1"
+    r2 = client.patch(f"/api/v1/alerts/{aid}/verdict", json={"action": "blocklist"}, headers=h_admin)
+    assert r2.status_code == 200 and r2.json()["published_rule_version"] is None
+    assert client.get("/api/v1/rules", headers=h_admin).json()["version"] == "v1.0.1"
+
+    # 已标记误报的告警不可拉黑
+    r = submit_alert(client, t_alice["token"], make_alert(t_alice["client_id"], 21, sender_domain="sm-2.top"))
+    bid = r.json()["id"]
+    assert client.patch(f"/api/v1/alerts/{bid}/verdict",
+                        json={"action": "false_positive"}, headers=h_admin).status_code == 200
+    assert client.patch(f"/api/v1/alerts/{bid}/verdict",
+                        json={"action": "blocklist"}, headers=h_admin).status_code == 409

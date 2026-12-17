@@ -10,8 +10,8 @@
 | `schemas/stats_daily.schema.json` | `LOW` 每日扫描计数 `DailyScanStatsV1`，只含计数，不含任何域名 |
 | `schemas/rules_package.schema.json` | 规则包结构（`GET/PUT /api/v1/rules` 与 `GET /api/v1/rules/latest`） |
 | `rules.json` | 5 维 21 条 P0 白盒规则（权重、底线、判定条件、例外、证据模板、参数表、默认黑白名单），版本 `v1.0.0` |
-| `api-contract.md` | 9 组接口（共 15 个路径 / 18 个操作，含规则历史与回滚）的方法、鉴权、角色、请求/响应字段、幂等、ETag/304、分页、审计哈希链 |
-| `openapi.yaml` | OpenAPI 3.1 全量接口描述（15 路径 / 18 操作），含外部 `$ref` 到 `schemas/*.schema.json` 与 P1 可选扩展参数 |
+| `api-contract.md` | 9 组接口（共 17 个路径 / 20 个操作，含规则历史与回滚）的方法、鉴权、角色、请求/响应字段、幂等、ETag/304、分页、审计哈希链 |
+| `openapi.yaml` | OpenAPI 3.1 全量接口描述（17 路径 / 20 操作），含外部 `$ref` 到 `schemas/*.schema.json` 与 P1 可选扩展参数 |
 | `ddl/client_sqlite.sql` | 客户端本地 SQLite 物理结构（8 张表，WAL，约束/索引与状态 CHECK） |
 | `ddl/server_sqlite.sql` | 平台数据库物理结构（14 张表，WAL，含 P1 战役/回溯表与审计链） |
 | `state-machine.md` | 客户端本地 SQLite 4+2 状态机、去重/幂等键、优先级、在线/离线差异与崩溃恢复 |
@@ -21,7 +21,7 @@
 | `examples/stats_daily.example.json` | 每日计数示例 |
 | `tests/test_contracts.py` | 契约自动校验：Schema、规则数量/唯一性、评分一致性、脏数据负例 |
 | `tests/validate_ddl.py` | 双库 DDL 在内存 SQLite 实跑校验：建表、唯一约束、状态 CHECK、规则当前版本唯一 |
-| `tests/validate_openapi.py` | OpenAPI 解析校验：15 路径、18 操作、鉴权声明与全部 `$ref` 可解析 |
+| `tests/validate_openapi.py` | OpenAPI 解析校验：17 路径、20 操作、鉴权声明与全部 `$ref` 可解析 |
 
 ## 关键编码口径
 

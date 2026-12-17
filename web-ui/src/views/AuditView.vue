@@ -100,12 +100,26 @@ async function exportAnchor() {
 }
 
 async function verify() {
+  const seqRaw = anchorSeq.value.trim()
+  const hashRaw = anchorHash.value.trim()
+  if ((seqRaw === '') !== (hashRaw === '')) {
+    message.warning('核对序号与核对摘要要成对填写（或都留空做全链校验）')
+    return
+  }
+  let seqNum: number | undefined
+  if (seqRaw !== '') {
+    if (!/^\d+$/.test(seqRaw) || Number(seqRaw) < 1) {
+      message.error('核对序号必须是正整数')
+      return
+    }
+    seqNum = Number(seqRaw)
+  }
   verifying.value = true
   verifyResult.value = null
   try {
     const body: any = {}
-    if (anchorSeq.value.trim() !== '') body.seq_id = Number(anchorSeq.value.trim())
-    if (anchorHash.value.trim()) body.entry_hash = anchorHash.value.trim()
+    if (seqNum !== undefined) body.seq_id = seqNum
+    if (hashRaw) body.entry_hash = hashRaw
     verifyResult.value = await api<VerifyResult>('/api/v1/audit/verify', {
       method: 'POST',
       body: JSON.stringify(body),
@@ -154,13 +168,13 @@ onMounted(load)
           class="chain-node is-head mono"
           role="button"
           tabindex="0"
-          title="点击复制最新 entry_hash"
-          :aria-label="`复制最新审计链摘要 ${headLog.entry_hash}`"
+          :title="`点击复制本页末尾 entry_hash（最新条目请翻到末页）`"
+          :aria-label="`复制本页末尾审计链摘要 ${headLog.entry_hash}`"
           @click="copyHash(headLog.entry_hash)"
           @keydown.enter.prevent="copyHash(headLog.entry_hash)"
           @keydown.space.prevent="copyHash(headLog.entry_hash)"
         >
-          最新 #{{ headLog.seq_id }} · {{ shortHash(headLog.entry_hash) }}
+          本页末尾 #{{ headLog.seq_id }} · {{ shortHash(headLog.entry_hash) }}
         </span>
       </div>
       <div class="filters" style="margin-bottom: 10px; border-bottom: none; padding-bottom: 0">
