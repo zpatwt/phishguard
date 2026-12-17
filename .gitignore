@@ -29,3 +29,8 @@ sandbox-eval/dataset/**/*.eml
 
 # Runtime data (local demo/seed databases and secrets)
 server-api/data/
+
+# Playwright e2e artifacts
+web-ui/playwright-report/
+web-ui/test-results/
+web-ui/.playwright/
