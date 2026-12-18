@@ -28,7 +28,7 @@
 
 ## 2. 真实邮箱服务器 993/TLS 拨测
 
-未持有用户 QQ/163 授权码，因此只做 DNS/TCP/TLS 握手与服务器 Banner 检查，不做登录、IDLE 与 MOVE。
+2026-12-15 时未持有用户 QQ/163 授权码，因此只做 DNS/TCP/TLS 握手与服务器 Banner 检查，不做登录、IDLE 与 MOVE。
 
 2026-12-15 初测：
 
@@ -44,4 +44,16 @@
 | `imap.qq.com` | 303 ms | `IMAP4rev1 XLIST MOVE IDLE UIDPLUS …` | 支持 IDLE 推送 + UID MOVE，在线路径与本地 Dovecot 沙箱一致 |
 | `imap.163.com` | 210 ms | `IMAP4rev1 XLIST SPECIAL-USE ID LITERAL+ UIDPLUS …`（**无 IDLE / 无 MOVE**） | 按 D2 约定自动降级为 15~30 秒增量 UID 轮询；隔离走 `UID STORE \Deleted` + `UID EXPUNGE`（UIDPLUS 可用） |
 
-待补测项（需要用户提供授权码在系统钥匙串中配置后执行）：QQ/163 登录、授权码登录实际拉取与隔离表现。
+待补测项（需要用户提供授权码在系统钥匙串中配置后执行）：QQ 登录、授权码登录实际拉取与隔离表现（163 已于 2026-12-18 实测通过，见 §3）。
+
+## 3. 真实 163 邮箱在线拉取实测（2026-12-18）
+
+使用真实 163 邮箱授权码完成在线 IMAP 全链路实测：
+
+| 测试项 | 结果 | 说明 |
+| --- | --- | --- |
+| `imap.163.com:993` SSL 登录 + RFC 2971 `ID` | 通过 | `ReadOnlyImap` 连接成功 |
+| 只读 `EXAMINE INBOX` | 通过 | `UIDVALIDITY=1`，收件箱 3 封，不改变 `\Seen` |
+| `BODY.PEEK[]` 拉取 + 本地 `scan_bytes` 扫描 | 通过 | 拉取一封 65958 字节邮件 → 状态 `SCANNED`、风险 `LOW`、15 分 |
+
+说明：163 服务器无 IDLE / MOVE（见上表），在线路径按只读 `EXAMINE` + `BODY.PEEK[]` 的增量 UID 轮询实现（`phishguard imap` 子命令）；QQ 授权码尚未配置，仍为待补测项。

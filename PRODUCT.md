@@ -15,7 +15,7 @@ web
 
 ## Product Purpose
 
-PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖「终端检测 → 告警上报 → 平台研判 → 规则运营 → 态势看板 → 防篡改审计」的完整闭环：所有接触邮件原文的操作都收敛在员工本机 Agent 内存里，只有通过 `Egress Guard` 的脱敏线索进入 Web 管理平台。成功 = 端到端闭环可现场演示（评测集 18/18 检出、0/10 误报，一条命令一键启动）。
+PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖「终端检测 → 告警上报 → 平台研判 → 规则运营 → 态势看板 → 防篡改审计」的完整闭环：所有接触邮件原文的操作都收敛在员工本机 Agent 内存里，只有通过 `Egress Guard` 的脱敏线索进入 Web 管理平台。成功 = 端到端闭环可现场演示（评测集 20/20 检出、0/10 误报，一条命令一键启动）。
 
 ## Positioning
 
@@ -45,7 +45,7 @@ PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖
 - 文档：`docs/D1-小组立项方案.md`、`docs/D2-需求规格说明书.md`、`docs/D3-详细设计说明书.md`、`docs/D4-测试报告.md`、`docs/D4-演示脚本.md`。
 - 截图：`docs/assets/screenshot-dashboard.png`、`docs/assets/screenshot-alerts.png`。
 - 契约：`shared/`（脱敏 Schema、规则权重表、API 路由、RBAC 矩阵、状态机）。
-- 评测集：`sandbox-eval` 30 封样本（18 恶意 / 10 正常 / 2 畸形）。
+- 评测集：`sandbox-eval` 32 封样本（20 恶意 / 10 正常 / 2 畸形）。
 - 说明：`README.md`、`README.en.md`；真实实现代码在 `web-ui/`、`server-api/`、`client-agent/`。
 
 ## Product Principles

@@ -40,12 +40,12 @@ python3 sandbox-eval/imap_smoke_test.py
 docker compose -f sandbox-eval/docker-compose.yml down
 ```
 
-## 标准评测集（30 封）
+## 标准评测集（32 封）
 
 评测集由脚本生成，样本 `.eml` 不提交 Git，可随时重建：
 
 ```bash
-# 生成 30 封样本（18 恶意 + 10 正常 + 2 畸形）与 dataset/manifest.json
+# 生成 32 封样本（20 恶意 + 10 正常 + 2 畸形）与 dataset/manifest.json
 python3 sandbox-eval/generate_dataset.py
 
 # 仅校验 manifest 预期分数与 shared/rules.json 一致

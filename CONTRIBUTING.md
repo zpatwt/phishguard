@@ -34,7 +34,7 @@ Frontend standalone: `cd web-ui && npm run dev` (Vite proxies `/api` to `127.0.0
   ```
 
 - [ ] Tests pass: `(cd client-agent && ../.venv/bin/python -m pytest -q)` → 108 passed; `(cd server-api && ../.venv/bin/python -m pytest -q)` → 22 passed.
-- [ ] Evaluation still reproduces: `.venv/bin/python sandbox-eval/run_evaluation.py` → TP=18, FN=0, FP=0, TN=10.
+- [ ] Evaluation still reproduces: `.venv/bin/python sandbox-eval/run_evaluation.py` → TP=20, FN=0, FP=0, TN=10.
 - [ ] Smoke: `./scripts/start-dev.sh` starts, `http://127.0.0.1:8000` accepts login.
 
 ## Editing the whiteboard diagrams

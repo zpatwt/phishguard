@@ -195,7 +195,7 @@ Results (rule pack `v1.0.0`, 32 emails = 20 malicious + 10 normal + 2 malformed)
 | Detection rate | 20/20 = 100% |
 | False-positive rate | 0/10 = 0% |
 | Crashes / timeouts | 0 |
-| Per-mail latency | mean 15.3 ms, P50 1.1 ms, P95 13.6 ms, max 405.1 ms (26 MB oversized sample) |
+| Per-mail latency | mean 13.5 ms, P50 1.1 ms, P95 8.4 ms, max 382.9 ms (26 MB oversized sample) |
 | Acceptance | detect ≥16/20 ✓ · FP ≤1/10 ✓ · crashes = 0 ✓ · rule coverage 21/21 ✓ |
 
 See [`docs/D4-测试报告.md`](docs/D4-测试报告.md) for the full test report and [`docs/D4-演示脚本.md`](docs/D4-演示脚本.md) for the demo script.
@@ -209,7 +209,7 @@ See [`docs/D4-测试报告.md`](docs/D4-测试报告.md) for the full test repor
 
 ## ⚠️ Known Limitations
 
-- **Real mailbox online verification**: no real QQ/163 credentials configured; covered by the local Dovecot sandbox (9/9 smoke) and a 993/TLS handshake probe instead;
+- **Real mailbox online verification**: **163 verified live** — a real 163 account authenticated to `imap.163.com:993` (SSL + RFC 2971 `ID`), fetched via read-only `EXAMINE` + `BODY.PEEK[]` and scanned locally with `scan_bytes` (the `phishguard imap` subcommand); QQ credentials are not configured, still covered by the local Dovecot sandbox (9/9 smoke) and a 993/TLS handshake probe;
 - **Evaluation path**: the 32 emails run through the client's offline `scan_bytes` pipeline, not fetched via IMAP after Dovecot delivery (the online path is covered separately by the sandbox smoke test);
 - **Frontend bundle (addressed)**: route-level code splitting + on-demand ECharts (`echarts` / `zrender` split chunks) — main chunk 344.75 kB (gzip 111.07 kB), no >500 kB warning from `vite build`;
 - **Dependency note**: one Starlette deprecation warning about `httpx` in server tests, harmless;

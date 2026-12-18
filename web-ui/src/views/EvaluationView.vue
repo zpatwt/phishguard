@@ -183,7 +183,7 @@ onMounted(load)
       <div>
         <h2 class="page-title">评测与规则覆盖</h2>
         <div class="page-sub">
-          30 封评测样本 × 21 条白盒规则的端到端评测结果：混淆矩阵、检出与误报、耗时分布、逐规则命中
+          {{ report?.samples ?? 32 }} 封评测样本 × 21 条白盒规则的端到端评测结果：混淆矩阵、检出与误报、耗时分布、逐规则命中
         </div>
       </div>
       <div class="toolbar">
