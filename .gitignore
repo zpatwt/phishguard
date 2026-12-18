@@ -34,3 +34,9 @@ server-api/data/
 web-ui/playwright-report/
 web-ui/test-results/
 web-ui/.playwright/
+
+
+# 本地演示材料（不入库）
+.alma/
+docs/D5-*
+*.docx
