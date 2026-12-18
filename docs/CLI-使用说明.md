@@ -27,7 +27,7 @@ python -m venv .venv
 装好后：
 
 ```bash
-.venv/bin/phishguard --version    # → phishguard 1.0.0
+.venv/bin/phishguard --version    # → phishguard 1.0.1
 .venv/bin/phishguard --help       # 子命令一览 + 示例
 ```
 
@@ -218,6 +218,47 @@ PhishGuard doctor 体检结果：
   ...
 有 1 项失败：先按上面提示处理，再跑一次 `phishguard doctor`。
 ```
+
+### 3.9 `phishguard imap`（在线模式：真实邮箱 IMAP 增量拉取）
+
+在线模式主路径：只读 `EXAMINE` → 按 `(账号别名, 文件夹)` 的 `UIDVALIDITY` / `last_uid` 水位做 `UID SEARCH` 增量 → `BODY.PEEK[]` 逐封取回（不改变已读状态）→ 走同一条解析 / 21 条规则 / Egress Guard 评分链路写入本地库 → 推进水位。**一次性执行，不是常驻循环**；中/高危会进入 `QUEUED`，之后照旧用 `phishguard deliver` 上报。
+
+```bash
+# 163 / QQ：网页版先开启 IMAP 后取得 16 位授权码（不是登录密码）
+phishguard imap --host imap.163.com --ssl --user you@163.com --password <授权码>
+
+# 加 --limit 5 只拉最新 5 封
+phishguard imap --host imap.qq.com --ssl --user you@qq.com --limit 5 --folder INBOX
+```
+
+| 选项 | 说明 |
+| --- | --- |
+| `--host` | IMAP 服务器（163：`imap.163.com`；QQ：`imap.qq.com`） |
+| `--ssl` | IMAPS 直连（163 / QQ 用这个）；不加则 STARTTLS。端口缺省 993（`--ssl`）/ 143 |
+| `--port` | 端口，缺省按 `--ssl` 取 993 / 143 |
+| `--user` / `--password` | 邮箱账号 + 授权码（TTY 下不给 `--password` 会交互输入，不回显） |
+| `--folder` | 文件夹，缺省 `INBOX` |
+| `--limit` | 本轮最多处理最新 N 封，缺省 20；`0` 表示不限制 |
+| `--timeout` | IMAP 超时秒数，缺省 20 |
+| `--send-id` | 登录后发送 RFC 2971 `ID`（`163.com` 自动发送） |
+| `--no-verify-cert` | 跳过证书校验（仅本地自签沙箱用） |
+| `--account` | 本地水位 / 记录用的账号别名（缺省 = `--user`） |
+
+凭证优先级：命令行参数 > 环境变量（`PHISHGUARD_IMAP_HOST` / `_PORT` / `_USER` / `_PASSWORD` / `_FOLDER`）> `~/.phishguard/config.json` 的 `imap_host` / `imap_port` / `imap_user` / `imap_password` / `imap_folder`。
+
+输出（JSON）：
+
+```json
+{
+  "folder": "INBOX", "uidvalidity": 1, "total_uids": 3, "pulled": 3,
+  "results": [{"uid": 101, "local_case_id": "PG-…", "state": "SCANNED", "risk_level": "LOW", "risk_score": 15, "duplicate": false}],
+  "new_last_uid": 103
+}
+```
+
+- 第二次运行只拉 `uid > last_uid` 的新邮件；`UIDVALIDITY` 变了会把 `last_uid` 重置为 0 从头拉（靠内容哈希去重）；
+- 只读：`EXAMINE` + `BODY.PEEK[]`，不标已读、不移动邮件；邮件原文不落盘、不上传；
+- 缺凭证 / 连接失败 / 登录失败都会给出中文提示与非 0 退出码。
 
 ## 4. 交互面板（无参数运行）
 

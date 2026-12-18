@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "rules_version": "v1.0.0",
-  "generated_at": "2026-12-17T19:57:20+08:00",
+  "generated_at": "2026-12-18T13:59:08+08:00",
   "notes": "由 sandbox-eval/generate_dataset.py 生成；预期规则与分数按 shared/rules.json v1.0.0 权重/底线计算；BL-01 / BL-02 需 run_evaluation.py 注入的评测用 blacklists 才命中（shared/rules.json 默认 blacklists 为空表）；样本 .eml 不提交 Git。",
   "blacklists": {
     "sender_domains": [
@@ -133,7 +133,7 @@
       "category": "malicious",
       "file": "malicious/M-07-anchor-ip-url.eml",
       "bytes": 835,
-      "sha256": "a82eb34b116ed6176e988cc7dad315ff896f627a1703679dbbc81a1e185cb6f8",
+      "sha256": "c31bfa9f4892ccf0ee24a2147c3cf103471664649c39b37003ad1e5a8b905fa0",
       "expected": {
         "rules": [
           "R-URL-001",
@@ -151,7 +151,7 @@
       "category": "malicious",
       "file": "malicious/M-08-shortlink-password.eml",
       "bytes": 995,
-      "sha256": "033c8a65e5f773ef9f058ec5b8a55e2b33d035c1902cb2e23c123ead59837de1",
+      "sha256": "5650bb9ea48cfac8649de5a598de874ce896be73583c3b50202f8c2d0990c113",
       "expected": {
         "rules": [
           "R-URL-003",
@@ -169,7 +169,7 @@
       "category": "malicious",
       "file": "malicious/M-09-image-link.eml",
       "bytes": 830,
-      "sha256": "f7023dcb57857c881fc1a1af1860eba0dd4bd9d8959fdd8e7395fe3cde90a38c",
+      "sha256": "ee586bd67750503670806d27e1ade04c4f8cfda31ea74f2b41491f2f21648e26",
       "expected": {
         "rules": [
           "R-URL-005",
@@ -187,7 +187,7 @@
       "category": "malicious",
       "file": "malicious/M-10-double-extension.eml",
       "bytes": 889,
-      "sha256": "8787419045fa8a0d1835a10d9e6a8cb8b41318414d68cac5ad790590fd3eb56c",
+      "sha256": "deff1053f85e4e2a2b923d4f1d3e7115369556d2bc394e729a8ff36472865208",
       "expected": {
         "rules": [
           "R-ATT-001"
@@ -204,7 +204,7 @@
       "category": "malicious",
       "file": "malicious/M-11-fake-pdf-mz.eml",
       "bytes": 912,
-      "sha256": "55920349f4d1ab29a860812388d495a2304552591fc2da47e2edc61e4a264088",
+      "sha256": "e52415218637dbc2f8013b6b77735c08d518164a0709541b863088848b2f4ae4",
       "expected": {
         "rules": [
           "R-ATT-002"
@@ -221,7 +221,7 @@
       "category": "malicious",
       "file": "malicious/M-12-macro-docx.eml",
       "bytes": 1688,
-      "sha256": "4da55473f064c06f91c3376fdbce053f31ebe8c48896aecc7ab5cb8a39abbdd4",
+      "sha256": "2432593b10ad830ad4fa4b9cbceead26e37c9518992f9a9f153d46a35443878d",
       "expected": {
         "rules": [
           "R-ATT-003"
@@ -238,7 +238,7 @@
       "category": "malicious",
       "file": "malicious/M-13-html-attachment.eml",
       "bytes": 1028,
-      "sha256": "01558b98eced90deee832b1faa73089ab04000f03fb7b5cae8266251891ebf26",
+      "sha256": "4c735779779dda7d239d3fec363660477a84eee6f149d20739a1d6b2c95892d4",
       "expected": {
         "rules": [
           "R-ATT-004",
@@ -256,7 +256,7 @@
       "category": "malicious",
       "file": "malicious/M-14-rtlo-filename.eml",
       "bytes": 917,
-      "sha256": "51462fd7c6cccf3d981d67521cb13f8200a65ba0c830d7772ea4cb2b474ae6ce",
+      "sha256": "145135fe1dd9e609c0433efa8d8efacd8d405b54b2423b2f5bf56f3a2e7ebcc2",
       "expected": {
         "rules": [
           "R-ATT-005",
@@ -274,7 +274,7 @@
       "category": "malicious",
       "file": "malicious/M-15-combo-full.eml",
       "bytes": 1566,
-      "sha256": "7d74753bc08f78159108196c991a077937cdf578663800a35ab29da455b3692c",
+      "sha256": "f247373795176bf39b03efed4db923e9670ab1f904c7137f0d72c3fe10beaa5e",
       "expected": {
         "rules": [
           "R-AUTH-001",
@@ -296,7 +296,7 @@
       "category": "malicious",
       "file": "malicious/M-16-combo-punycode-web.eml",
       "bytes": 1265,
-      "sha256": "3357d7eff20b9e2100bbccff15378f05742813d92878a38de83c87336990cfbb",
+      "sha256": "e25c14a184c651f56b9e9f078c5c9aa6dfcd468c7551a47b8e26d06306ecfd2b",
       "expected": {
         "rules": [
           "R-AUTH-002",
@@ -317,7 +317,7 @@
       "category": "malicious",
       "file": "malicious/M-17-combo-attachments.eml",
       "bytes": 1959,
-      "sha256": "7cf8946dbfaffadf32d9a77ed59a66cedacc378e9c8ab1cd8fae6104b080c86a",
+      "sha256": "6eb5d6c471ebff0d71bfd6e1da90a7d46095300d1347618740010396624d751b",
       "expected": {
         "rules": [
           "R-ATT-001",
@@ -336,7 +336,7 @@
       "category": "malicious",
       "file": "malicious/M-18-combo-ceo.eml",
       "bytes": 901,
-      "sha256": "f562300fa6813dd610a2dd67a3bc247b684188614c55e8438f361be449d267f1",
+      "sha256": "7b5d1e91d8f2ed21f8d5ae4b0dfbd535ad38c1db300fe0cfec8b27024ca8c2c4",
       "expected": {
         "rules": [
           "R-AUTH-004",
@@ -371,7 +371,7 @@
       "category": "normal",
       "file": "normal/N-02-marketing-tracking.eml",
       "bytes": 1270,
-      "sha256": "12fe70b1d413c00e5bc40c795818b765a2fd3b206bc8060fb13c97df97b0787c",
+      "sha256": "ec57f71d70533ce83a21b403892cbf3f2c26548b8c164908f9ca6e1c0b88947d",
       "expected": {
         "rules": [],
         "sum_weights": 0,
@@ -386,7 +386,7 @@
       "category": "normal",
       "file": "normal/N-03-normal-pdf.eml",
       "bytes": 941,
-      "sha256": "c06972fd06c35473aa07b4359fd0170a8e8fd08337e76d74c76615a308f9867e",
+      "sha256": "31dd5879f3ced86553fda2087a04ba5becbf87614d4c8aba7ee2e719fc6f1c49",
       "expected": {
         "rules": [],
         "sum_weights": 0,
@@ -401,7 +401,7 @@
       "category": "normal",
       "file": "normal/N-04-normal-docx.eml",
       "bytes": 1567,
-      "sha256": "051389024af28e6a5f85561379dc52663e9a002241bf1ebf822e4509768ace6a",
+      "sha256": "9dd91b9ed98cd93e4e8c9001e8fe3aa19def0e6de109c01b038cb9fa8c802972",
       "expected": {
         "rules": [],
         "sum_weights": 0,
@@ -431,7 +431,7 @@
       "category": "normal",
       "file": "normal/N-06-short-domain-163.eml",
       "bytes": 1113,
-      "sha256": "8e38fc29be264b4a623b3b9fee243383e554c4a709bd4766c696df2c37e5d038",
+      "sha256": "bdb966a31dd46aa1338cf2b0998c69a974551bad5aee6c712bbc552764e7ebb0",
       "expected": {
         "rules": [],
         "sum_weights": 0,
@@ -446,7 +446,7 @@
       "category": "normal",
       "file": "normal/N-07-internal-subdomain.eml",
       "bytes": 1167,
-      "sha256": "62446f4b0326089b3862ee5a16ca11aecd732df9e098b4a31c65b6208e463929",
+      "sha256": "224785beb7e57177f72879c145d8d4071fe0172749a4c072e8bebaaffb68fb15",
       "expected": {
         "rules": [],
         "sum_weights": 0,
@@ -461,7 +461,7 @@
       "category": "normal",
       "file": "normal/N-08-external-statement.eml",
       "bytes": 963,
-      "sha256": "2543954d7c4499bf6a74fc4aab600b3186e0261b22249ec8a210751dfc46ca5f",
+      "sha256": "0e856056e50df65e934046b0744130f3416a6bc5a5976df6d40a29aa6fb47bb2",
       "expected": {
         "rules": [],
         "sum_weights": 0,
@@ -508,7 +508,7 @@
       "category": "malformed",
       "file": "malformed/X-01-oversize.eml",
       "bytes": 37308180,
-      "sha256": "53f31c5d58cfd93ae9eecad16c60be8ae87645b5ba8c89157f2655d294f02cec",
+      "sha256": "9626b27d48ab5ff31fdf26856db46f4f14b7c4907ee858f7c6a4910ea5fd9c96",
       "expected": {
         "outcome": "SKIPPED_OVERSIZE",
         "risk_level": null,
@@ -522,7 +522,7 @@
       "category": "malformed",
       "file": "malformed/X-02-corrupt-zip.eml",
       "bytes": 1120,
-      "sha256": "64e5d145d48b2f4bfbbd3119afda1edf2df09e3d467e966cd2f7341a9e044daa",
+      "sha256": "dffd88d4287a8d16d20e4e7973379ea1cf841a6703a75620d6b255faf792c390",
       "expected": {
         "outcome": "FAILED(PARSE)",
         "risk_level": null,
@@ -536,7 +536,7 @@
       "category": "malicious",
       "file": "blacklist/BL-01-attachment-sha256.eml",
       "bytes": 881,
-      "sha256": "20e4c3c66e431a7e9244b67b4ccb587b15064fe16b483dfc81e2b6e8b7175bf4",
+      "sha256": "98baa876a2447888a84ed6f37a3eecc1df132f8954106c7a0e17459770a05cb0",
       "expected": {
         "rules": [
           "R-BL-001"
