@@ -25,7 +25,7 @@ from .rules_engine import load_rules
 from .store import LocalStore, read_cached_rules
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 DEFAULT_IMAP_PORT = 993
 DEFAULT_IMAP_FOLDER = "INBOX"
 DEFAULT_IMAP_LIMIT = 20

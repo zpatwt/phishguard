@@ -78,7 +78,7 @@ def _walk_refs(node, doc: dict, base: Path) -> int:
 def run_all() -> bool:
     doc = yaml.safe_load(OPENAPI.read_text(encoding="utf-8"))
     assert doc["openapi"].startswith("3.1"), doc["openapi"]
-    assert doc["info"]["version"] == "1.0.0"
+    assert doc["info"]["version"] == "1.0.1"
     paths = set(doc["paths"].keys())
     assert paths == EXPECTED_PATHS, paths ^ EXPECTED_PATHS
     operations = []

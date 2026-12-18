@@ -135,7 +135,7 @@ def create_app(
     login_lock_seconds: int | None = None,
     auto_init: bool = True,
 ) -> FastAPI:
-    app = FastAPI(title="PhishGuard API", version="1.0.0", docs_url="/docs", redoc_url=None)
+    app = FastAPI(title="PhishGuard API", version="1.0.1", docs_url="/docs", redoc_url=None)
     app.state.db_path = str(db_path or DEFAULT_DB_PATH)
     app.state.jwt_secret = jwt_secret or JWT_SECRET
     app.state.login_max_failures = login_max_failures if login_max_failures is not None else LOGIN_MAX_FAILURES

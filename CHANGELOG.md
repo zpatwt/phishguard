@@ -2,6 +2,18 @@
 
 PhishGuard 的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.1] - 2026-12-18
+
+### Added
+
+- **`phishguard imap` 在线 IMAP 一次拉取子命令**：接入 `ReadOnlyImap`（只读 `EXAMINE` + `BODY.PEEK[]`，163 登录后发 RFC 2971 `ID`），按 `(账号别名, 文件夹)` 的 `UIDVALIDITY` / `last_uid` 水位增量拉取，逐封 `scan_bytes` 入库；支持 `--ssl` / STARTTLS / `--no-verify-cert` / `--limit` / `--folder` / `--account`，凭证可走参数、`PHISHGUARD_IMAP_*` 环境变量或 `~/.phishguard/config.json`。
+- `LocalStore.process_imap_bytes` / `get_watermark` / `set_watermark`：在线邮件不落盘，只写脱敏结果与位置；`UIDVALIDITY` 变更自动重建水位。
+
+### Changed
+
+- 全仓文档数字校准：评测集 32 封（20 恶意 / 10 正常 / 2 畸形）、TP=20、pytest 145 项（client 123 / server 22，含 `phishguard imap` 在线拉取 14 项测试）、OpenAPI 17 路径 20 操作；评测页样本数改为读报告动态显示。
+- README / README.en / D4 报告「已知限制」更新：163 邮箱在线 IMAP 已实测通过（`imap.163.com:993` → `EXAMINE` + `BODY.PEEK[]` → `scan_bytes`）。
+
 ## [1.0.0] - 2026-12-18
 
 首个正式版本：终端本地检测 × 平台研判 × 全白盒规则 × 防篡改审计的完整闭环。

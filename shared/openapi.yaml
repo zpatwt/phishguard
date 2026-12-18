@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: PhishGuard 核心 API
-  version: 1.0.0
+  version: 1.0.1
   description: |
     PhishGuard 平台对外接口的 OpenAPI 3.1 描述，与 `shared/api-contract.md`（v1.0 冻结）及
     `shared/schemas/*.schema.json` 保持一致。共 9 组接口、15 个路径、18 个操作。
