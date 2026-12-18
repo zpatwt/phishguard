@@ -34,7 +34,7 @@ jobs:
           python shared/tests/validate_openapi.py
           python sandbox-eval/generate_dataset.py --check
 
-      - name: Client tests (108)
+      - name: Client tests (123)
         working-directory: client-agent
         run: python -m pytest -q
 

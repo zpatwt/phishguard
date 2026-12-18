@@ -11,7 +11,7 @@ help:
 	@echo "  make build-web  构建 Web 前端（web-ui/dist）"
 	@echo "  make run        一键启动（./scripts/start-dev.sh）→ http://127.0.0.1:8000"
 	@echo "  make validate   契约校验（Schema / DDL / OpenAPI / 评测集）"
-	@echo "  make test       validate + 两端 pytest（130 项）"
+	@echo "  make test       validate + 两端 pytest（145 项）"
 	@echo "  make eval       32 封标准评测集端到端评测"
 	@echo "  make clean      清理构建与缓存产物（不动 .venv）"
 

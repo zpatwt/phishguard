@@ -7,7 +7,7 @@
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883?logo=vuedotjs&logoColor=white)
-![pytest](https://img.shields.io/badge/pytest-130%20passed-2ea44f)
+![pytest](https://img.shields.io/badge/pytest-145%20passed-2ea44f)
 ![Eval](https://img.shields.io/badge/eval-20%2F20%20detection-2ea44f)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey)
 [![CI](https://github.com/zpatwt/phishguard/actions/workflows/ci.yml/badge.svg)](https://github.com/zpatwt/phishguard/actions/workflows/ci.yml)
@@ -38,7 +38,7 @@ PhishGuard is an email security and anti-phishing system for enterprise mailboxe
 | | |
 | --- | --- |
 | Detection rules | 5 dimensions · 21 white-box rules · deterministic scoring |
-| Tests | pytest 130 (client 108 / server 22) + 4 contract validators |
+| Tests | pytest 145 (client 123 / server 22) + 4 contract validators |
 | Evaluation set | 32 emails (20 malicious / 10 normal / 2 malformed) · 20/20 detected · 0/10 false positives |
 | API | 9 groups · 17 paths · 20 operations (OpenAPI 3.1) |
 | Data model | client SQLite 8 tables · platform 14 tables (WAL) |
@@ -155,7 +155,7 @@ PhishGuard/
 │   │   ├── store.py           # local SQLite (WAL, 8 tables)
 │   │   ├── domains.py         # IDNA / TR39 homoglyph folding
 │   │   └── timeout.py         # 10s subprocess hard timeout
-│   └── tests/                 # 108 pytest cases
+│   └── tests/                 # 123 pytest cases
 ├── server-api/                # Server API (FastAPI + SQLite WAL)
 │   ├── app/{main,audit,security,db,rules_utils,seed,cli}.py
 │   └── tests/                 # 22 pytest cases
@@ -178,7 +178,7 @@ PhishGuard/
 .venv/bin/python sandbox-eval/generate_dataset.py --check
 
 # 2) automated tests
-(cd client-agent && ../.venv/bin/python -m pytest -q)   # 108 passed
+(cd client-agent && ../.venv/bin/python -m pytest -q)   # 123 passed
 (cd server-api && ../.venv/bin/python -m pytest -q)     # 22 passed
 
 # 3) 32-email end-to-end evaluation
@@ -220,7 +220,7 @@ See [`docs/D4-测试报告.md`](docs/D4-测试报告.md) for the full test repor
 Issues and PRs are welcome. Before submitting:
 
 1. `shared/` is the single source of truth — after changing it, run `shared/tests/validate*.py` and `generate_dataset.py --check`;
-2. regression — 130 pytest cases pass, `run_evaluation.py` still gives TP=20 / FP=0;
+2. regression — 145 pytest cases pass, `run_evaluation.py` still gives TP=20 / FP=0;
 3. smoke — `./scripts/start-dev.sh` starts and `http://127.0.0.1:8000` accepts login.
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md) for details.
