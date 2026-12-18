@@ -23,7 +23,7 @@ PhishGuard 是面向企业邮箱场景的邮件安全与反钓鱼系统，覆盖
 
 ## Operating Context
 
-《软件项目开发与实践》课程项目：D1 立项 → D5 交付，交付文档 + 源码 + Git 仓库 + 演示材料；单机一键 `./scripts/start-dev.sh` 启动（FastAPI + SQLite WAL 服务端，Vue 3 前端同源托管）；页面按登录角色动态裁剪菜单与按钮，后端接口再强制鉴权一次。
+单机一键 `./scripts/start-dev.sh` 启动（FastAPI + SQLite WAL 服务端，Vue 3 前端同源托管）；页面按登录角色动态裁剪菜单与按钮，后端接口再强制鉴权一次。
 
 ## Capabilities and Constraints
 
