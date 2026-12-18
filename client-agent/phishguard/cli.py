@@ -1,12 +1,13 @@
 """PhishGuard 客户端命令行。
 
 无参数运行 `phishguard` → 交互面板（仅 TTY）；非 TTY 打印 usage 直接退出，不挂脚本。
-子命令：run（一键）/ init / doctor / scan / import / lookup / sync-rules / deliver / daily。
+子命令：run（一键）/ init / doctor / scan / import / imap / lookup / sync-rules / deliver / daily。
 常规使用只需三步：init（粘贴绑定信息）→ run <目录>（同步规则+导入+上报+日计数）。
 """
 from __future__ import annotations
 
 import argparse
+import getpass
 import hashlib
 import json
 import os
@@ -18,12 +19,16 @@ from . import config as cfgmod
 from . import doctor as doctormod
 from . import tui
 from .egress import check_template
+from .imap_client import ImapConfig, ReadOnlyImap
 from .pipeline import DEFAULT_CLIENT_ID, scan_eml_file
 from .rules_engine import load_rules
 from .store import LocalStore, read_cached_rules
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VERSION = "1.0.0"
+DEFAULT_IMAP_PORT = 993
+DEFAULT_IMAP_FOLDER = "INBOX"
+DEFAULT_IMAP_LIMIT = 20
 
 EXAMPLES = """\
 示例：
@@ -33,6 +38,9 @@ EXAMPLES = """\
   phishguard doctor                       体检配置 / DB / 服务端 / Token / 规则 / 队列
   phishguard scan mail.eml                扫描单封 .eml，只输出评分摘要（不落库）
   phishguard import inbox/                导入目录下全部 .eml 到本地队列
+  phishguard imap --host imap.163.com --ssl --user you@163.com
+                                          在线拉取 INBOX 新邮件（一次性，非循环；只读 EXAMINE，不标已读）
+  phishguard imap --host imap.qq.com --ssl --user you@qq.com --limit 5 --folder INBOX
   phishguard lookup PG-7A3B-20261215-0042 按本机定位号反查证据链
   phishguard sync-rules / deliver / daily 分步命令（run 已包含，可单独调用）
 """
@@ -84,6 +92,35 @@ def _token(args) -> str | None:
 
 def _client_id(args) -> str:
     return cfgmod.resolve_client_id(getattr(args, "client_id", None), default=DEFAULT_CLIENT_ID) or DEFAULT_CLIENT_ID
+
+
+def _imap_host(args) -> str | None:
+    return cfgmod.resolve_imap_host(getattr(args, "host", None))
+
+
+def _imap_port(args, default: int = DEFAULT_IMAP_PORT) -> int:
+    """端口：显式 --port > PHISHGUARD_IMAP_PORT > config.json imap_port > default（--ssl 993，否则 143）。"""
+    explicit = getattr(args, "port", None)
+    if explicit is not None:
+        return int(explicit)
+    return cfgmod.resolve_imap_port(None, default=default)
+
+
+def _imap_user(args) -> str | None:
+    return cfgmod.resolve_imap_user(getattr(args, "user", None))
+
+
+def _imap_password(args) -> str | None:
+    return cfgmod.resolve_imap_password(getattr(args, "password", None))
+
+
+def _imap_folder(args) -> str:
+    return cfgmod.resolve_imap_folder(getattr(args, "folder", None))
+
+
+def _imap_account(args) -> str | None:
+    """账号别名：显式 --account 优先；未给时由调用方回退 local（不把明文邮箱写进本地库）。"""
+    return getattr(args, "account", None) or None
 
 
 def _need(value: str | None, what: str, hint: str) -> str:
@@ -155,6 +192,155 @@ def cmd_import(args) -> int:
     finally:
         store.close()
     return 0
+
+
+# --------------------------------------------------------------------------
+# 在线 IMAP 一次拉取
+# --------------------------------------------------------------------------
+def cmd_imap(args) -> int:
+    """在线 IMAP 一次拉取：EXAMINE 只读 → UID SEARCH → BODY.PEEK[] → scan_bytes → 入本地库。"""
+    host = _need(_imap_host(args), "IMAP 服务器地址",
+                 "加 --host imap.163.com（QQ 邮箱 imap.qq.com；本地沙箱 --host 127.0.0.1），"
+                 "或设 PHISHGUARD_IMAP_HOST / 写进 ~/.phishguard/config.json 的 imap_host")
+    user = _need(_imap_user(args), "邮箱账号",
+                 "加 --user you@example.com，或设 PHISHGUARD_IMAP_USER / 配置文件 imap_user")
+    password = _imap_password(args)
+    if not password:
+        # 口令不进命令行的常见做法：TTY 下交互输入（不回显），非 TTY 直接报缺
+        if sys.stdin.isatty():
+            password = getpass.getpass("IMAP 密码/授权码（输入不回显）: ")
+        if not password:
+            raise CliError(
+                "缺少 IMAP 密码/授权码。加 --password，或设 PHISHGUARD_IMAP_PASSWORD / 配置文件 imap_password"
+                "（163/QQ 填授权码，不是网页登录密码）", 2)
+    limit = args.limit
+    if limit is not None and limit < 0:
+        raise CliError("--limit 不能为负数（缺省 20；0 表示不限制）", 2)
+    folder = _imap_folder(args)
+    account_alias = _imap_account(args) or "local"
+    use_ssl = bool(args.ssl)
+    port = _imap_port(args, default=DEFAULT_IMAP_PORT if use_ssl else 143)
+
+    db = _db(args)
+    try:
+        out = _imap_fetch_once(
+            host=host, port=port, use_ssl=use_ssl, starttls=not use_ssl,
+            verify_cert=not args.no_verify_cert, user=user, password=password,
+            send_id=bool(args.send_id), timeout=args.timeout, folder=folder,
+            account_alias=account_alias, client_id=_client_id(args), db=db, limit=limit,
+        )
+    except CliError:
+        raise
+    except Exception as exc:  # noqa: BLE001 —— 网络/SSL/IMAP 协议异常收敛成人话，不打堆栈
+        raise CliError(f"IMAP 拉取失败（{host}:{port}）：{type(exc).__name__}: {exc}", 1) from exc
+    _print(out)
+    return 0
+
+
+def _imap_fetch_once(
+    *,
+    host: str,
+    port: int,
+    use_ssl: bool,
+    starttls: bool,
+    verify_cert: bool,
+    user: str,
+    password: str,
+    send_id: bool,
+    timeout: int,
+    folder: str,
+    account_alias: str,
+    client_id: str,
+    db: str,
+    limit: int | None = None,
+) -> dict:
+    """在线 IMAP 一次拉取核心：连接 → 只读 EXAMINE → 水位 → BODY.PEEK[] → scan_bytes → 本地库。"""
+    cfg = ImapConfig(host=host, port=port, use_ssl=use_ssl, starttls=starttls,
+                     verify_cert=verify_cert, user=user, password=password,
+                     timeout=timeout, send_id=send_id or host.endswith("163.com"))
+    client = ReadOnlyImap(cfg)
+    store = LocalStore(db)
+    try:
+        try:
+            client.connect()
+        except Exception as exc:  # noqa: BLE001
+            raise CliError(
+                f"IMAP 连接/登录失败（{host}:{port}）：{type(exc).__name__}: {exc}。"
+                "检查服务器地址/端口、邮箱账号与授权码（163/QQ 用授权码且需在网页开启 IMAP 服务），"
+                "TLS 可用 --ssl（IMAPS 直连）或默认 STARTTLS；本地自签沙箱加 --no-verify-cert", 1) from exc
+        try:
+            return _imap_pull(client, store, folder=folder, account_alias=account_alias,
+                              client_id=client_id, db=db, host=host, port=port, limit=limit)
+        finally:
+            client.close()
+    finally:
+        store.close()
+
+
+def _imap_pull(client, store, *, folder, account_alias, client_id, db, host, port, limit) -> dict:
+    """拉取主循环：按水位增量拉取、逐封只读 FETCH、扫描入本地库并推进水位。"""
+    uidvalidity = int(client.examine(folder) or 0)
+    wm = store.get_watermark(account_alias, folder)
+    last_uid = 0
+    watermark_reset = False
+    if wm:
+        if uidvalidity and int(wm["uidvalidity"]) == uidvalidity:
+            last_uid = int(wm["last_uid"])
+        else:
+            watermark_reset = True  # UIDVALIDITY 变更 → 旧水位作废，从头重建
+
+    # 水位为 0 时用 search_uids("ALL")，否则只取 > 水位的 UID（imap_client.search_uids_after 同逻辑）
+    raw_uids = client.search_uids_after(last_uid) if last_uid > 0 else client.search_uids("ALL")
+    uids = sorted(int(u) for u in raw_uids)
+    if limit:
+        uids = uids[-limit:]  # 只取最新的 limit 封；limit=0/None 表示不限制
+    rules_pkg = store.cached_rules_pkg() or load_rules()
+    stats = {"fetched": 0, "new": 0, "duplicate": 0, "queued": 0, "blocked": 0,
+             "low": 0, "failed": 0, "fetch_failed": 0}
+    results: list[dict] = []
+    last_processed = last_uid
+    for uid in uids:
+        raw = client.fetch_peek(uid)
+        if raw is None:
+            stats["fetch_failed"] += 1
+            results.append({"uid": uid, "state": "FETCH_FAILED"})
+            continue
+        stats["fetched"] += 1
+        res = store.process_imap_bytes(
+            raw, account_alias=account_alias, client_id=client_id, ingest_source="imap_poll",
+            folder=folder, uidvalidity=uidvalidity, uid=uid, rules_pkg=rules_pkg,
+        )
+        results.append(res)
+        if res.get("duplicate"):
+            stats["duplicate"] += 1
+        else:
+            stats["new"] += 1
+            st = res.get("state")
+            if st == "QUEUED":
+                stats["queued"] += 1
+            elif st == "BLOCKED":
+                stats["blocked"] += 1
+            elif st == "FAILED":
+                stats["failed"] += 1
+            elif res.get("risk_level") == "LOW":
+                stats["low"] += 1
+        store.set_watermark(account_alias, folder, uidvalidity, uid)
+        last_processed = uid
+    if not uids or last_processed != last_uid:
+        store.set_watermark(account_alias, folder, uidvalidity, last_processed)
+    return {
+        "account": account_alias,
+        "host": host,
+        "port": port,
+        "folder": folder,
+        "uidvalidity": uidvalidity,
+        "watermark": {"last_uid_before": last_uid, "last_uid": last_processed,
+                      "reset": watermark_reset},
+        "candidates": len(uids),
+        **stats,
+        "db": db,
+        "results": results,
+    }
 
 
 def cmd_lookup(args) -> int:
@@ -673,6 +859,33 @@ def build_parser() -> argparse.ArgumentParser:
     impp.add_argument("--client-id", default=None, help=f"设备 client_id（缺省 {DEFAULT_CLIENT_ID}）")
     _add_common(impp)
     impp.set_defaults(func=cmd_import)
+
+    imp = sub.add_parser(
+        "imap", help="在线 IMAP 一次拉取：只读 EXAMINE → BODY.PEEK[] → 本地扫描入队",
+        description="从在线邮箱一次性增量拉取新邮件（只读 EXAMINE + BODY.PEEK[]，不改变已读状态）："
+                    "按 (账号别名, 文件夹) 的 UIDVALIDITY/UID 水位拉取，逐封 scan_bytes 后写入本地库。",
+        epilog=EXAMPLES, formatter_class=argparse.RawDescriptionHelpFormatter)
+    imp.add_argument("--host", default=None,
+                     help="IMAP 服务器（缺省读 PHISHGUARD_IMAP_HOST / 配置 imap_host），如 imap.163.com")
+    imp.add_argument("--port", type=int, default=None,
+                     help=f"端口（缺省读 PHISHGUARD_IMAP_PORT / 配置 imap_port，再缺省 --ssl 用 {DEFAULT_IMAP_PORT}，否则 143）")
+    imp.add_argument("--ssl", action="store_true", help="IMAPS 直连（163/QQ 用这个）；不加则 STARTTLS")
+    imp.add_argument("--no-verify-cert", action="store_true", help="不校验证书（仅本地自签沙箱用）")
+    imp.add_argument("--user", default=None,
+                     help="邮箱账号（缺省读 PHISHGUARD_IMAP_USER / 配置 imap_user）")
+    imp.add_argument("--password", default=None,
+                     help="密码/授权码（缺省读 PHISHGUARD_IMAP_PASSWORD / 配置 imap_password；"
+                          "TTY 下不给会交互输入，建议别写在命令行）")
+    imp.add_argument("--folder", default=None,
+                     help=f"文件夹（缺省读 PHISHGUARD_IMAP_FOLDER / 配置 imap_folder，再缺省 {DEFAULT_IMAP_FOLDER}）")
+    imp.add_argument("--limit", type=int, default=DEFAULT_IMAP_LIMIT,
+                     help=f"本次最多处理最新 N 封（缺省 {DEFAULT_IMAP_LIMIT}；0 表示不限制）")
+    imp.add_argument("--account", default="local", help="账号别名（本地水位与记录用，不存明文邮箱）")
+    imp.add_argument("--timeout", type=int, default=20, help="IMAP 超时秒数（缺省 20）")
+    imp.add_argument("--send-id", action="store_true", help="登录后发送 RFC 2971 ID（163 自动发送）")
+    imp.add_argument("--client-id", default=None, help=f"设备 client_id（缺省 {DEFAULT_CLIENT_ID}）")
+    _add_common(imp)
+    imp.set_defaults(func=cmd_imap)
 
     lp = sub.add_parser(
         "lookup", help="按本机定位号反查原信位置与本地证据链",

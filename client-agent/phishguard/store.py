@@ -108,15 +108,42 @@ class LocalStore:
         priority: int | None = None,
     ) -> dict:
         p = Path(path)
-        raw = p.read_bytes()
+        res = self.process_bytes(
+            p.read_bytes(),
+            account_alias=account_alias,
+            client_id=client_id,
+            ingest_source=ingest_source,
+            eml_path=str(p.resolve()),
+            rules_pkg=rules_pkg,
+            priority=priority,
+        )
+        res["file"] = str(p)
+        return res
+
+    def process_bytes(
+        self,
+        raw: bytes,
+        *,
+        account_alias: str = "local",
+        client_id: str = DEFAULT_CLIENT_ID,
+        ingest_source: str = "imap_poll",
+        folder: str | None = None,
+        uidvalidity: int | None = None,
+        uid: int | None = None,
+        eml_path: str | None = None,
+        rules_pkg: dict | None = None,
+        priority: int | None = None,
+    ) -> dict:
+        """处理一封原始邮件字节：去重 → 入队 → 解析评分 → 落库（在线 IMAP 与离线导入共用）。"""
         import hashlib
+
         local_hash = hashlib.sha256(raw).hexdigest()
         existing = self.conn.execute(
             "SELECT id, state, local_case_id FROM mail_queue WHERE local_mail_hash=?", (local_hash,)
         ).fetchone()
         if existing:
             return {"duplicate": True, "id": existing["id"], "state": existing["state"],
-                    "local_case_id": existing["local_case_id"], "file": str(p)}
+                    "local_case_id": existing["local_case_id"], "folder": folder, "uid": uid}
 
         rules_pkg = rules_pkg or self.cached_rules_pkg() or load_rules()
         now = _now_iso()
@@ -124,8 +151,10 @@ class LocalStore:
         prio = priority if priority in (1, 2) else (1 if ingest_source in ("imap_idle", "imap_poll") else 2)
         self.conn.execute(
             "INSERT INTO mail_queue (local_mail_hash, local_case_id, account_alias, ingest_source, priority, state,"
-            " eml_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)",
-            (local_hash, case_id, account_alias, ingest_source, prio, str(p.resolve()), now, now),
+            " folder, uidvalidity, uid, eml_path, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?)",
+            (local_hash, case_id, account_alias, ingest_source, prio,
+             folder, uidvalidity, uid, eml_path, now, now),
         )
         self.conn.commit()
 
@@ -133,13 +162,13 @@ class LocalStore:
             raw, rules_pkg, client_id=client_id, ingest_source=ingest_source,
             local_case_id=case_id, scanned_at=now,
         )
-        self._apply_outcome(outcome, raw, eml_path=str(p.resolve()), account_alias=account_alias,
-                            ingest_source=ingest_source)
+        self._apply_outcome(outcome, raw, eml_path=eml_path, account_alias=account_alias,
+                            ingest_source=ingest_source, folder=folder,
+                            uidvalidity=uidvalidity, uid=uid)
         row = self.conn.execute("SELECT state, local_case_id, risk_level, risk_score FROM mail_queue WHERE local_case_id=?",
                                 (case_id,)).fetchone()
         return {
             "duplicate": False,
-            "file": str(p),
             "local_case_id": outcome.local_case_id,
             "state": row["state"],
             "risk_level": row["risk_level"],
@@ -148,10 +177,43 @@ class LocalStore:
             "blocked_stage": outcome.blocked_stage,
             "skipped_oversize": outcome.skipped_oversize,
             "rules": outcome.verdict.rule_ids if outcome.verdict else [],
+            "folder": folder,
+            "uid": uid,
         }
 
+    def process_imap_bytes(
+        self,
+        raw: bytes,
+        *,
+        account_alias: str = "local",
+        client_id: str = DEFAULT_CLIENT_ID,
+        ingest_source: str = "imap_poll",
+        folder: str = "INBOX",
+        uidvalidity: int = 0,
+        uid: int = 0,
+        rules_pkg: dict | None = None,
+    ) -> dict:
+        """处理一封本机在线拉取（IMAP）的邮件字节。
+
+        红线：邮件原文只在内存里过一遇，**不落盘**——不设 eml_path、也不写临时文件。
+        `mail_queue` 与 `local_cases` 都写上 (folder, uidvalidity, uid)，
+        后续隔离移动和定位号反查靠这三个字段回到原信。
+        """
+        return self.process_bytes(
+            raw,
+            account_alias=account_alias,
+            client_id=client_id,
+            ingest_source=ingest_source,
+            folder=folder,
+            uidvalidity=uidvalidity,
+            uid=uid,
+            eml_path=None,
+            rules_pkg=rules_pkg,
+        )
+
     def _apply_outcome(self, out: ScanOutcome, raw: bytes, *, eml_path: str | None, account_alias: str,
-                       ingest_source: str = "eml_import") -> None:
+                       ingest_source: str = "eml_import", folder: str | None = None,
+                       uidvalidity: int | None = None, uid: int | None = None) -> None:
         now = _now_iso()
         parsed = out.parsed
         verdict = out.verdict
@@ -193,7 +255,7 @@ class LocalStore:
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
                 (
                     out.local_case_id, out.local_mail_hash, account_alias, ingest_source,
-                    None, None, None, eml_path, parsed.message_id, parsed.received_hour, scanned_at,
+                    folder, uidvalidity, uid, eml_path, parsed.message_id, parsed.received_hour, scanned_at,
                     verdict.risk_score, verdict.risk_level, ev_json, now,
                 ),
             )
@@ -242,3 +304,23 @@ class LocalStore:
     def daily_counts(self, date: str | None = None) -> dict | None:
         row = self.conn.execute("SELECT * FROM daily_local_counts WHERE date=?", (date or _today(),)).fetchone()
         return dict(row) if row else None
+
+    # ---------- IMAP 水位（按账号别名 + 文件夹） ----------
+    def get_watermark(self, account_alias: str, folder: str = "INBOX") -> dict | None:
+        row = self.conn.execute(
+            "SELECT uidvalidity, last_uid, updated_at FROM imap_watermarks"
+            " WHERE account_alias=? AND folder=?",
+            (account_alias, folder),
+        ).fetchone()
+        return dict(row) if row else None
+
+    def set_watermark(self, account_alias: str, folder: str, uidvalidity: int, last_uid: int) -> None:
+        """写入/更新水位：同一 (账号别名, 文件夹) 只保留一行，UIDVALIDITY 变化时由调用方归零重建。"""
+        self.conn.execute(
+            "INSERT INTO imap_watermarks (account_alias, folder, uidvalidity, last_uid, updated_at)"
+            " VALUES (?, ?, ?, ?, ?)"
+            " ON CONFLICT(account_alias, folder) DO UPDATE SET uidvalidity=excluded.uidvalidity,"
+            " last_uid=excluded.last_uid, updated_at=excluded.updated_at",
+            (account_alias, folder, int(uidvalidity), int(last_uid), _now_iso()),
+        )
+        self.conn.commit()

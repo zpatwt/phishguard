@@ -13,12 +13,21 @@ from typing import Any
 DEFAULT_DB_PATH = Path.home() / ".phishguard" / "phishguard.sqlite3"
 CONFIG_PATH = Path.home() / ".phishguard" / "config.json"
 
-CONFIG_KEYS = ("server_url", "client_id", "token", "db")
+CONFIG_KEYS = (
+    "server_url", "client_id", "token", "db",
+    # 在线 IMAP 拉取（`phishguard imap`）：优先级同上，显式 > 环境变量 > 配置文件
+    "imap_host", "imap_port", "imap_user", "imap_password", "imap_folder",
+)
 ENV_KEYS = {
     "server_url": "PHISHGUARD_SERVER_URL",
     "client_id": "PHISHGUARD_CLIENT_ID",
     "token": "PHISHGUARD_TOKEN",
     "db": "PHISHGUARD_DB",
+    "imap_host": "PHISHGUARD_IMAP_HOST",
+    "imap_port": "PHISHGUARD_IMAP_PORT",
+    "imap_user": "PHISHGUARD_IMAP_USER",
+    "imap_password": "PHISHGUARD_IMAP_PASSWORD",
+    "imap_folder": "PHISHGUARD_IMAP_FOLDER",
 }
 
 
@@ -92,3 +101,39 @@ def resolve_client_id(explicit: Any = None, path: str | Path | None = None,
 
 def config_is_complete(cfg: dict[str, Any]) -> bool:
     return all(cfg.get(k) for k in ("server_url", "client_id", "token"))
+
+
+# --------------------------------------------------------------------------
+# IMAP（`phishguard imap`）：显式参数 > PHISHGUARD_IMAP_* > config.json > 默认值
+# --------------------------------------------------------------------------
+def resolve_imap_host(explicit: Any = None, path: str | Path | None = None) -> str | None:
+    """IMAP 主机名；缺省 None（由调用方报「缺少 IMAP 服务器」）。"""
+    value = resolve_value("imap_host", explicit, path)
+    return str(value).strip() if value else None
+
+
+def resolve_imap_port(explicit: Any = None, path: str | Path | None = None,
+                      default: int = 993) -> int:
+    """IMAP 端口；环境变量/配置文件里是字符串，非数字时退回 default。"""
+    value = resolve_value("imap_port", explicit, path, default=default)
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def resolve_imap_user(explicit: Any = None, path: str | Path | None = None) -> str | None:
+    value = resolve_value("imap_user", explicit, path)
+    return str(value).strip() if value else None
+
+
+def resolve_imap_password(explicit: Any = None, path: str | Path | None = None) -> str | None:
+    """邮箱授权码 / 应用专用密码（不是登录密码）。只在内存里用，不落库、不回显。"""
+    value = resolve_value("imap_password", explicit, path)
+    return str(value) if value else None
+
+
+def resolve_imap_folder(explicit: Any = None, path: str | Path | None = None,
+                        default: str = "INBOX") -> str:
+    value = resolve_value("imap_folder", explicit, path, default=default)
+    return str(value) if value else default

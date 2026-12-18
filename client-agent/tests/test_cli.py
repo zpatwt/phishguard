@@ -156,7 +156,7 @@ def test_version_flag(capsys):
     assert f"phishguard {cli.VERSION}" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("sub", ["init", "run", "doctor", "scan", "import", "lookup", "sync-rules", "deliver", "daily"])
+@pytest.mark.parametrize("sub", ["init", "run", "doctor", "scan", "import", "imap", "lookup", "sync-rules", "deliver", "daily"])
 def test_every_subcommand_help_has_examples(sub, capsys):
     with pytest.raises(SystemExit) as ei:
         cli.main([sub, "--help"])
