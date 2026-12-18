@@ -7,8 +7,8 @@
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883?logo=vuedotjs&logoColor=white)
-![pytest](https://img.shields.io/badge/pytest-42%20passed-2ea44f)
-![Eval](https://img.shields.io/badge/eval-18%2F18%20detection-2ea44f)
+![pytest](https://img.shields.io/badge/pytest-130%20passed-2ea44f)
+![Eval](https://img.shields.io/badge/eval-20%2F20%20detection-2ea44f)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey)
 [![CI](https://github.com/zpatwt/phishguard/actions/workflows/ci.yml/badge.svg)](https://github.com/zpatwt/phishguard/actions/workflows/ci.yml)
 
@@ -158,7 +158,7 @@ PhishGuard/
 │   │   ├── store.py           # 本地 SQLite（WAL，8 表）
 │   │   ├── domains.py         # IDNA / TR39 同形字折叠
 │   │   └── timeout.py         # 10 秒子进程硬超时
-│   └── tests/                 # 24 项 pytest
+│   └── tests/                 # 108 项 pytest
 ├── server-api/                # 平台 API（FastAPI + SQLite WAL）
 │   ├── app/
 │   │   ├── main.py            # 9 组 17 路径 20 操作 · 鉴权 / RBAC / 限流
@@ -168,7 +168,7 @@ PhishGuard/
 │   │   ├── rules_utils.py     # 规则包规范化 / 摘要 / 校验
 │   │   ├── seed.py            # 演示账号 · 默认规则包
 │   │   └── cli.py             # phishguard-admin 运维 CLI
-│   └── tests/                 # 18 项 pytest
+│   └── tests/                 # 22 项 pytest
 ├── web-ui/                    # 管理平台前端（Vue 3 + TypeScript + Vite）
 │   └── src/{views,components,stores,router,api}/
 ├── shared/                    # 冻结契约（唯一口径）

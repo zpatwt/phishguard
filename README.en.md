@@ -7,8 +7,8 @@
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883?logo=vuedotjs&logoColor=white)
-![pytest](https://img.shields.io/badge/pytest-42%20passed-2ea44f)
-![Eval](https://img.shields.io/badge/eval-18%2F18%20detection-2ea44f)
+![pytest](https://img.shields.io/badge/pytest-130%20passed-2ea44f)
+![Eval](https://img.shields.io/badge/eval-20%2F20%20detection-2ea44f)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey)
 [![CI](https://github.com/zpatwt/phishguard/actions/workflows/ci.yml/badge.svg)](https://github.com/zpatwt/phishguard/actions/workflows/ci.yml)
 
@@ -39,8 +39,8 @@ PhishGuard is an email security and anti-phishing system for enterprise mailboxe
 | --- | --- |
 | Detection rules | 5 dimensions · 21 white-box rules · deterministic scoring |
 | Tests | pytest 130 (client 108 / server 22) + 4 contract validators |
-| Evaluation set | 30 emails (18 malicious / 10 normal / 2 malformed) · 18/18 detected · 0/10 false positives |
-| API | 9 groups · 15 paths · 18 operations (OpenAPI 3.1) |
+| Evaluation set | 32 emails (20 malicious / 10 normal / 2 malformed) · 20/20 detected · 0/10 false positives |
+| API | 9 groups · 17 paths · 20 operations (OpenAPI 3.1) |
 | Data model | client SQLite 8 tables · platform 14 tables (WAL) |
 | Delivery | one command: `./scripts/start-dev.sh` |
 
@@ -64,7 +64,7 @@ PhishGuard is an email security and anti-phishing system for enterprise mailboxe
 | 📊 **Security dashboard** | KPI cards · 7-day trend · 5-dimension attack distribution · campaigns · rule efficacy (P1-03) |
 | 🔗 **Audit hash chain** | append-only SHA-256 chain (`prev_hash`), anchor export, full-chain / anchor verification — detects tampering, missing rows, truncation and re-hashing |
 | 👥 **RBAC separation of duties** | employee / security admin / auditor, data visibility scoped by role |
-| 🧪 **Standard evaluation set** | 30 emails = 18 malicious + 10 normal + 2 malformed; `v1.0.0` rule pack: TP=18, FN=0, FP=0, TN=10 |
+| 🧪 **Standard evaluation set** | 32 emails = 20 malicious + 10 normal + 2 malformed; `v1.0.0` rule pack: TP=20, FN=0, FP=0, TN=10 · rule coverage 21/21 |
 | 🚀 **One-command start** | `./scripts/start-dev.sh` — venv, deps, frontend build, seed, serve; open `http://127.0.0.1:8000` |
 
 ## 🧱 Three Security Red Lines
@@ -79,7 +79,7 @@ PhishGuard is an email security and anti-phishing system for enterprise mailboxe
 Client Agent   Python 3.13 · imaplib · sqlite3 (WAL) · jsonschema · tldextract · rapidfuzz · confusable-homoglyphs
 Server API     FastAPI · Uvicorn · SQLite (WAL) · bcrypt · PyJWT · jsonschema
 Web UI         Vue 3 · TypeScript · Vite 5 · Naive UI · Pinia · Vue Router · ECharts 5 · Tailwind CSS
-Sandbox/Eval   Docker Dovecot 2.4.5 · pytest 9 · 30-email evaluation set
+Sandbox/Eval   Docker Dovecot 2.4.5 · pytest 9 · 32-email evaluation set
 ```
 
 ## 🚀 Quick Start
@@ -155,13 +155,13 @@ PhishGuard/
 │   │   ├── store.py           # local SQLite (WAL, 8 tables)
 │   │   ├── domains.py         # IDNA / TR39 homoglyph folding
 │   │   └── timeout.py         # 10s subprocess hard timeout
-│   └── tests/                 # 24 pytest cases
+│   └── tests/                 # 108 pytest cases
 ├── server-api/                # Server API (FastAPI + SQLite WAL)
 │   ├── app/{main,audit,security,db,rules_utils,seed,cli}.py
-│   └── tests/                 # 18 pytest cases
+│   └── tests/                 # 22 pytest cases
 ├── web-ui/                    # Vue 3 + TypeScript + Vite console
 ├── shared/                    # frozen contracts (schemas · rules.json · openapi.yaml · ddl · docs · validate scripts)
-├── sandbox-eval/              # 30-email evaluation set · Dovecot sandbox · end-to-end evaluation
+├── sandbox-eval/              # 32-email evaluation set · Dovecot sandbox · end-to-end evaluation
 ├── Makefile                   # make help / validate / test / eval / run
 ├── .github/workflows/ci.yml   # CI: contracts + pytest + evaluation + web build
 ├── scripts/                   # start-dev.sh · render_whiteboard.py
@@ -181,22 +181,22 @@ PhishGuard/
 (cd client-agent && ../.venv/bin/python -m pytest -q)   # 108 passed
 (cd server-api && ../.venv/bin/python -m pytest -q)     # 22 passed
 
-# 3) 30-email end-to-end evaluation
+# 3) 32-email end-to-end evaluation
 .venv/bin/python sandbox-eval/run_evaluation.py --out sandbox-eval/evaluation-report.json
 ```
 
 Or use the Makefile: `make validate` · `make test` · `make eval` · `make run` · `make help` for all targets.
 
-Results (rule pack `v1.0.0`, 30 emails = 18 malicious + 10 normal + 2 malformed):
+Results (rule pack `v1.0.0`, 32 emails = 20 malicious + 10 normal + 2 malformed):
 
 | Metric | Result |
 | --- | --- |
-| Confusion matrix | TP=18, FN=0, FP=0, TN=10 |
-| Detection rate | 18/18 = 100% |
+| Confusion matrix | TP=20, FN=0, FP=0, TN=10 |
+| Detection rate | 20/20 = 100% |
 | False-positive rate | 0/10 = 0% |
 | Crashes / timeouts | 0 |
 | Per-mail latency | mean 15.3 ms, P50 1.1 ms, P95 13.6 ms, max 405.1 ms (26 MB oversized sample) |
-| Acceptance | detect ≥16/18 ✓ · FP ≤1/10 ✓ · crashes = 0 ✓ |
+| Acceptance | detect ≥16/20 ✓ · FP ≤1/10 ✓ · crashes = 0 ✓ · rule coverage 21/21 ✓ |
 
 See [`docs/D4-测试报告.md`](docs/D4-测试报告.md) for the full test report and [`docs/D4-演示脚本.md`](docs/D4-演示脚本.md) for the demo script.
 
@@ -210,17 +210,17 @@ See [`docs/D4-测试报告.md`](docs/D4-测试报告.md) for the full test repor
 ## ⚠️ Known Limitations
 
 - **Real mailbox online verification**: no real QQ/163 credentials configured; covered by the local Dovecot sandbox (9/9 smoke) and a 993/TLS handshake probe instead;
-- **Evaluation path**: the 30 emails run through the client's offline `scan_bytes` pipeline, not fetched via IMAP after Dovecot delivery (the online path is covered separately by the sandbox smoke test);
+- **Evaluation path**: the 32 emails run through the client's offline `scan_bytes` pipeline, not fetched via IMAP after Dovecot delivery (the online path is covered separately by the sandbox smoke test);
 - **Frontend bundle (addressed)**: route-level code splitting + on-demand ECharts (`echarts` / `zrender` split chunks) — main chunk 344.75 kB (gzip 111.07 kB), no >500 kB warning from `vite build`;
 - **Dependency note**: one Starlette deprecation warning about `httpx` in server tests, harmless;
-- **Rule weight calibration**: `v1.0.0` meets all expectations on the 30-email set; re-check rule efficacy when expanding the evaluation set.
+- **Rule weight calibration**: `v1.0.0` meets all expectations on the 32-email set; re-check rule efficacy when expanding the evaluation set.
 
 ## 🤝 Contributing
 
 Issues and PRs are welcome. Before submitting:
 
 1. `shared/` is the single source of truth — after changing it, run `shared/tests/validate*.py` and `generate_dataset.py --check`;
-2. regression — 42 pytest cases pass, `run_evaluation.py` still gives TP=18 / FP=0;
+2. regression — 130 pytest cases pass, `run_evaluation.py` still gives TP=20 / FP=0;
 3. smoke — `./scripts/start-dev.sh` starts and `http://127.0.0.1:8000` accepts login.
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md) for details.
